@@ -54,24 +54,6 @@
       "Maintainer": "Patrick Van Laake <patrick@vanlaake.net>",
       "Repository": "CRAN"
     },
-    "CircStats": {
-      "Package": "CircStats",
-      "Version": "0.2-7",
-      "Source": "Repository",
-      "Title": "Circular Statistics, from \"Topics in Circular Statistics\" (2001)",
-      "Authors@R": "c(person(given = \"Ulric\", family = \"Lund\", role = \"aut\", email = \"ulund@calpoly.edu\"), person(given = \"Claudio\", family = \"Agostinelli\", role = c(\"aut\", \"cre\"), email = \"claudio.agostinelli@unitn.it\"))",
-      "Maintainer": "Claudio Agostinelli <claudio.agostinelli@unitn.it>",
-      "Date": "2025-06-19",
-      "Description": "Circular Statistics, from \"Topics in Circular Statistics\" (2001) S. Rao Jammalamadaka and A. SenGupta, World Scientific.",
-      "Depends": [
-        "MASS",
-        "boot"
-      ],
-      "License": "GPL-2",
-      "NeedsCompilation": "no",
-      "Author": "Ulric Lund [aut], Claudio Agostinelli [aut, cre]",
-      "Repository": "CRAN"
-    },
     "DBI": {
       "Package": "DBI",
       "Version": "1.3.0",
@@ -449,6 +431,46 @@
       "NeedsCompilation": "yes",
       "Author": "Pavel Michna [aut], Milton Woods [aut, cre]",
       "Maintainer": "Milton Woods <miltonjwoods@gmail.com>",
+      "Repository": "CRAN"
+    },
+    "RTMB": {
+      "Package": "RTMB",
+      "Version": "2.0",
+      "Source": "Repository",
+      "Type": "Package",
+      "Title": "'R' Bindings for 'TMB'",
+      "Date": "2026-09-17",
+      "Authors@R": "person(\"Kasper\", \"Kristensen\", role = c(\"aut\",\"cre\"), email = \"kaskr@dtu.dk\", comment = c(ORCID=\"0000-0003-3425-3762\"))",
+      "Author": "Kasper Kristensen [aut, cre] (ORCID: <https://orcid.org/0000-0003-3425-3762>)",
+      "Maintainer": "Kasper Kristensen <kaskr@dtu.dk>",
+      "Description": "Native 'R' interface to 'TMB' (Template Model Builder) so models can be written entirely in 'R' rather than 'C++'. Automatic differentiation, to any order, is available for a rich subset of 'R' features, including linear algebra for dense and sparse matrices, complex arithmetic, Fast Fourier Transform, probability distributions and special functions. 'RTMB' provides easy access to model fitting and validation following the principles of Kristensen, K., Nielsen, A., Berg, C. W., Skaug, H., & Bell, B. M. (2016) <DOI:10.18637/jss.v070.i05> and Thygesen, U.H., Albertsen, C.M., Berg, C.W. et al. (2017) <DOI:10.1007/s10651-017-0372-4>.",
+      "License": "GPL (>= 2)",
+      "Imports": [
+        "Rcpp (>= 1.0.9)",
+        "Matrix",
+        "methods",
+        "TMB (>= 1.9.7)",
+        "MASS"
+      ],
+      "LinkingTo": [
+        "Rcpp",
+        "TMB",
+        "RcppEigen"
+      ],
+      "VignetteBuilder": "knitr, rmarkdown",
+      "Suggests": [
+        "knitr",
+        "rmarkdown",
+        "igraph",
+        "tinytest",
+        "numDeriv",
+        "tinyplot",
+        "microbenchmark"
+      ],
+      "URL": "https://github.com/kaskr/RTMB",
+      "BugReports": "https://github.com/kaskr/RTMB/issues",
+      "NeedsCompilation": "yes",
+      "Encoding": "UTF-8",
       "Repository": "CRAN"
     },
     "Rcpp": {
@@ -3235,111 +3257,6 @@
       "Maintainer": "Jeroen Ooms <jeroenooms@gmail.com>",
       "Repository": "CRAN"
     },
-    "ggcorrplot": {
-      "Package": "ggcorrplot",
-      "Version": "0.3.0",
-      "Source": "Repository",
-      "Type": "Package",
-      "Title": "Visualization of a Correlation Matrix using 'ggplot2'",
-      "Date": "2026-07-24",
-      "Authors@R": "c(person(given = \"Alboukadel\", family = \"Kassambara\", role = c(\"aut\", \"cre\"), email = \"alboukadel.kassambara@gmail.com\"), person(given = \"Indrajeet\", family = \"Patil\", role = \"ctb\", email = \"patilindrajeet.science@gmail.com\", comment = c(ORCID = \"0000-0003-1995-6531\", Twitter = \"@patilindrajeets\")))",
-      "Description": "The 'ggcorrplot' package can be used to visualize easily a correlation matrix using 'ggplot2'. It provides a solution for reordering the correlation matrix and displays the significance level on the plot. It also includes a function for computing a matrix of correlation p-values.",
-      "License": "GPL-2",
-      "URL": "https://rpkgs.datanovia.com/ggcorrplot/, https://github.com/kassambara/ggcorrplot",
-      "BugReports": "https://github.com/kassambara/ggcorrplot/issues",
-      "Depends": [
-        "R (>= 3.3)",
-        "ggplot2 (>= 3.3.6)"
-      ],
-      "Imports": [
-        "grDevices",
-        "reshape2",
-        "stats"
-      ],
-      "Suggests": [
-        "testthat (>= 3.0.0)",
-        "knitr",
-        "rmarkdown",
-        "spelling",
-        "vdiffr (>= 1.0.0)"
-      ],
-      "VignetteBuilder": "knitr",
-      "Encoding": "UTF-8",
-      "Language": "en-US",
-      "Config/testthat/edition": "3",
-      "Config/roxygen2/version": "8.0.0",
-      "NeedsCompilation": "no",
-      "Author": "Alboukadel Kassambara [aut, cre], Indrajeet Patil [ctb] (ORCID: <https://orcid.org/0000-0003-1995-6531>, Twitter: @patilindrajeets)",
-      "Maintainer": "Alboukadel Kassambara <alboukadel.kassambara@gmail.com>",
-      "Repository": "CRAN"
-    },
-    "ggdist": {
-      "Package": "ggdist",
-      "Version": "3.3.3",
-      "Source": "Repository",
-      "Title": "Visualizations of Distributions and Uncertainty",
-      "Date": "2025-04-20",
-      "Authors@R": "c( person(\"Matthew\", \"Kay\", role = c(\"aut\", \"cre\"), email = \"mjskay@northwestern.edu\"), person(\"Brenton M.\", \"Wiernik\", role = \"ctb\", email = \"brenton@wiernik.org\") )",
-      "Maintainer": "Matthew Kay <mjskay@northwestern.edu>",
-      "Description": "Provides primitives for visualizing distributions using 'ggplot2' that are particularly tuned for visualizing uncertainty in either a frequentist or Bayesian mode. Both analytical distributions (such as  frequentist confidence distributions or Bayesian priors) and distributions represented as samples (such as  bootstrap distributions or Bayesian posterior samples) are easily visualized. Visualization primitives include but are not limited to: points with multiple uncertainty intervals,  eye plots (Spiegelhalter D., 1999) <https://ideas.repec.org/a/bla/jorssa/v162y1999i1p45-58.html>, density plots, gradient plots, dot plots (Wilkinson L., 1999) <doi:10.1080/00031305.1999.10474474>, quantile dot plots (Kay M., Kola T., Hullman J., Munson S., 2016) <doi:10.1145/2858036.2858558>, complementary cumulative distribution function  barplots (Fernandes M., Walls L., Munson S., Hullman J., Kay M., 2018) <doi:10.1145/3173574.3173718>, and fit curves with multiple uncertainty ribbons.",
-      "Depends": [
-        "R (>= 4.0.0)"
-      ],
-      "Imports": [
-        "grid",
-        "ggplot2 (>= 3.5.0)",
-        "scales",
-        "rlang (>= 0.3.0)",
-        "cli",
-        "tibble",
-        "vctrs",
-        "withr",
-        "glue",
-        "gtable",
-        "distributional (>= 0.3.2)",
-        "numDeriv",
-        "quadprog",
-        "Rcpp"
-      ],
-      "Suggests": [
-        "tidyselect",
-        "dplyr (>= 1.0.0)",
-        "fda",
-        "posterior (>= 1.4.0)",
-        "beeswarm (>= 0.4.0)",
-        "rmarkdown",
-        "knitr",
-        "testthat (>= 3.0.0)",
-        "vdiffr (>= 1.0.0)",
-        "svglite (>= 2.1.0)",
-        "fontquiver",
-        "sysfonts",
-        "showtext",
-        "mvtnorm",
-        "covr",
-        "broom (>= 0.5.6)",
-        "patchwork",
-        "tidyr (>= 1.0.0)",
-        "ragg (>= 1.3.0)",
-        "pkgdown"
-      ],
-      "License": "GPL (>= 3)",
-      "Language": "en-US",
-      "BugReports": "https://github.com/mjskay/ggdist/issues",
-      "URL": "https://mjskay.github.io/ggdist/, https://github.com/mjskay/ggdist/",
-      "VignetteBuilder": "knitr",
-      "RoxygenNote": "7.3.2",
-      "LazyData": "true",
-      "Encoding": "UTF-8",
-      "Collate": "\"ggdist-package.R\" \"util.R\" \"compat.R\" \"rd.R\" \"RcppExports.R\" \"abstract_geom.R\" \"abstract_stat.R\" \"abstract_stat_slabinterval.R\" \"auto_partial.R\" \"binning_methods.R\" \"bounder.R\" \"curve_interval.R\" \"cut_cdf_qi.R\" \"data.R\" \"density.R\" \"distributions.R\" \"draw_key_slabinterval.R\" \"geom.R\" \"geom_slabinterval.R\" \"geom_dotsinterval.R\" \"geom_blur_dots.R\" \"geom_interval.R\" \"geom_lineribbon.R\" \"geom_pointinterval.R\" \"geom_slab.R\" \"geom_spike.R\" \"geom_swarm.R\" \"guide_rampbar.R\" \"interval_widths.R\" \"lkjcorr_marginal.R\" \"parse_dist.R\" \"partial_colour_ramp.R\" \"point_interval.R\" \"position_dodgejust.R\" \"pr.R\" \"rd_density.R\" \"rd_dotsinterval.R\" \"rd_slabinterval.R\" \"rd_spike.R\" \"rd_lineribbon.R\" \"scale_colour_ramp.R\" \"scale_thickness.R\" \"scale_side_mirrored.R\" \"scale_.R\" \"smooth.R\" \"stat.R\" \"stat_slabinterval.R\" \"stat_dotsinterval.R\" \"stat_mcse_dots.R\" \"stat_pointinterval.R\" \"stat_interval.R\" \"stat_lineribbon.R\" \"stat_spike.R\" \"student_t.R\" \"subguide.R\" \"subscale.R\" \"testthat.R\" \"theme_ggdist.R\" \"thickness.R\" \"tidy_format_translators.R\" \"weighted_ecdf.R\" \"weighted_hist.R\" \"weighted_quantile.R\" \"deprecated.R\"",
-      "Config/testthat/edition": "3",
-      "LinkingTo": [
-        "Rcpp"
-      ],
-      "NeedsCompilation": "yes",
-      "Author": "Matthew Kay [aut, cre], Brenton M. Wiernik [ctb]",
-      "Repository": "CRAN"
-    },
     "ggh4x": {
       "Package": "ggh4x",
       "Version": "0.3.1",
@@ -3550,6 +3467,65 @@
       "RemoteRef": "560fce6448bfd18d3d5c58c165fb64fe8694c212",
       "RemoteSha": "560fce6448bfd18d3d5c58c165fb64fe8694c212",
       "NeedsCompilation": "no"
+    },
+    "ggstats": {
+      "Package": "ggstats",
+      "Version": "0.13.0",
+      "Source": "Repository",
+      "Type": "Package",
+      "Title": "Extension to 'ggplot2' for Plotting Stats",
+      "Authors@R": "c( person( \"Joseph\", \"Larmarange\", , \"joseph@larmarange.net\", role = c(\"aut\", \"cre\"), comment = c(ORCID = \"0000-0001-7097-700X\") ) )",
+      "Description": "Provides new statistics, new geometries and new positions for  'ggplot2' and a suite of functions to facilitate the creation of  statistical plots.",
+      "License": "GPL (>= 3)",
+      "URL": "https://larmarange.github.io/ggstats/, https://github.com/larmarange/ggstats",
+      "BugReports": "https://github.com/larmarange/ggstats/issues",
+      "Depends": [
+        "R (>= 4.2)"
+      ],
+      "Imports": [
+        "cli",
+        "dplyr",
+        "forcats",
+        "ggplot2 (>= 4.0.0)",
+        "lifecycle",
+        "patchwork",
+        "purrr",
+        "rlang",
+        "scales",
+        "stats",
+        "stringr",
+        "utils",
+        "tidyr"
+      ],
+      "Suggests": [
+        "betareg",
+        "broom",
+        "broom.helpers (>= 1.20.0)",
+        "emmeans",
+        "glue",
+        "gtsummary",
+        "knitr",
+        "labelled (>= 2.11.0)",
+        "reshape",
+        "rmarkdown",
+        "nnet",
+        "parameters",
+        "pscl",
+        "testthat (>= 3.0.0)",
+        "spelling",
+        "survey",
+        "survival",
+        "vdiffr"
+      ],
+      "Encoding": "UTF-8",
+      "RoxygenNote": "7.3.3",
+      "Config/testthat/edition": "3",
+      "Language": "en-US",
+      "VignetteBuilder": "knitr",
+      "NeedsCompilation": "no",
+      "Author": "Joseph Larmarange [aut, cre] (ORCID: <https://orcid.org/0000-0001-7097-700X>)",
+      "Maintainer": "Joseph Larmarange <joseph@larmarange.net>",
+      "Repository": "CRAN"
     },
     "ggtext": {
       "Package": "ggtext",
@@ -5137,39 +5113,6 @@
       "Maintainer": "Hadley Wickham <hadley@rstudio.com>",
       "Repository": "CRAN"
     },
-    "lhs": {
-      "Package": "lhs",
-      "Version": "1.3.0",
-      "Source": "Repository",
-      "Title": "Latin Hypercube Samples",
-      "Authors@R": "person(given = \"Rob\", family = \"Carnell\", role = c(\"aut\", \"cre\"), email = \"bertcarnell@gmail.com\", comment = c(ORCID = \"0009-0009-0465-7564\") )",
-      "Description": "Provides a number of methods for creating and augmenting Latin Hypercube Samples and Orthogonal Array Latin Hypercube Samples.",
-      "License": "GPL-3",
-      "Encoding": "UTF-8",
-      "Depends": [
-        "R (>= 4.1.0)"
-      ],
-      "LinkingTo": [
-        "Rcpp"
-      ],
-      "Imports": [
-        "Rcpp"
-      ],
-      "Suggests": [
-        "testthat",
-        "DoE.base",
-        "knitr",
-        "rmarkdown"
-      ],
-      "URL": "https://github.com/bertcarnell/lhs",
-      "BugReports": "https://github.com/bertcarnell/lhs/issues",
-      "RoxygenNote": "7.3.3",
-      "VignetteBuilder": "knitr",
-      "NeedsCompilation": "yes",
-      "Author": "Rob Carnell [aut, cre] (ORCID: <https://orcid.org/0009-0009-0465-7564>)",
-      "Maintainer": "Rob Carnell <bertcarnell@gmail.com>",
-      "Repository": "CRAN"
-    },
     "lifecycle": {
       "Package": "lifecycle",
       "Version": "1.0.5",
@@ -5666,22 +5609,6 @@
       "Maintainer": "Joe Cheng <joe@posit.co>",
       "Repository": "CRAN"
     },
-    "minpack.lm": {
-      "Package": "minpack.lm",
-      "Version": "1.2-4",
-      "Source": "Repository",
-      "Title": "R Interface to the Levenberg-Marquardt Nonlinear Least-Squares Algorithm Found in MINPACK, Plus Support for Bounds",
-      "Author": "Timur V. Elzhov, Katharine M. Mullen, Andrej-Nikolai Spiess, Ben Bolker",
-      "Maintainer": "Katharine M. Mullen <mullenkate@gmail.com>",
-      "Description": "The nls.lm function provides an R interface to lmder and lmdif from the MINPACK library, for solving nonlinear least-squares problems by a modification of the Levenberg-Marquardt algorithm, with support for lower and upper parameter bounds.  The implementation can be used via nls-like calls using the nlsLM function.",
-      "Suggests": [
-        "MASS"
-      ],
-      "License": "GPL-3",
-      "Copyright": "inst/COPYRIGHTS",
-      "NeedsCompilation": "yes",
-      "Repository": "CRAN"
-    },
     "minqa": {
       "Package": "minqa",
       "Version": "1.2.8",
@@ -5877,71 +5804,6 @@
       "UseLTO": "yes",
       "Author": "Jelmer Ypma [aut], Steven G. Johnson [aut] (author of the NLopt C library), Aymeric Stamm [ctb, cre] (<https://orcid.org/0000-0002-8725-3654>), Hans W. Borchers [ctb], Dirk Eddelbuettel [ctb], Brian Ripley [ctb] (build process on multiple OS), Kurt Hornik [ctb] (build process on multiple OS), Julien Chiquet [ctb], Avraham Adler [ctb] (<https://orcid.org/0000-0002-3039-0703>), Xiongtao Dai [ctb], Jeroen Ooms [ctb], Tomas Kalibera [ctb], Mikael Jagan [ctb]",
       "Maintainer": "Aymeric Stamm <aymeric.stamm@cnrs.fr>",
-      "Repository": "CRAN"
-    },
-    "nls.multstart": {
-      "Package": "nls.multstart",
-      "Version": "2.0.0",
-      "Source": "Repository",
-      "Type": "Package",
-      "Title": "Robust Non-Linear Regression using AIC Scores",
-      "Authors@R": "c( person(\"Daniel\", \"Padfield\", email = \"d.padfield@exeter.ac.uk\", role = c(\"aut\", \"cre\")), person(\"Granville\", \"Matheson\", email = \"mathesong@gmail.com\", role = \"aut\"), person(given = \"Francis\", family = \"Windram\", role = \"aut\", email = \"francis.windram17@imperial.ac.uk\"))",
-      "Maintainer": "Daniel Padfield <d.padfield@exeter.ac.uk>",
-      "Description": "Non-linear least squares regression with the Levenberg-Marquardt algorithm using multiple starting values for increasing the chance that the minimum found is the global minimum.",
-      "License": "GPL-3",
-      "Encoding": "UTF-8",
-      "LazyData": "true",
-      "RoxygenNote": "7.3.2",
-      "Depends": [
-        "R (>= 3.2.1)"
-      ],
-      "Imports": [
-        "minpack.lm",
-        "purrr",
-        "dplyr",
-        "tidyr",
-        "tibble",
-        "lhs",
-        "cli",
-        "rlang"
-      ],
-      "Suggests": [
-        "ggplot2",
-        "broom",
-        "nlstools",
-        "testthat"
-      ],
-      "NeedsCompilation": "no",
-      "Author": "Daniel Padfield [aut, cre], Granville Matheson [aut], Francis Windram [aut]",
-      "Repository": "CRAN"
-    },
-    "nlstools": {
-      "Package": "nlstools",
-      "Version": "2.1-0",
-      "Source": "Repository",
-      "Title": "Tools for Nonlinear Regression Analysis",
-      "Authors@R": "c(person(\"Florent\", \"Baty\", role = \"aut\", email = \"florent.baty@gmail.com\"), person(\"Marie-Laure\", \"Delignette-Muller\", role = \"aut\", email = \"marielaure.delignettemuller@vetagro-sup.fr\"), person(\"Sandrine\", \"Charles\", role = \"ctb\"), person(\"Jean-Pierre\", \"Flandrois\", role = \"ctb\"), person(\"Christian\", \"Ritz\", role = \"ctb\"), person(\"Aurelie\", \"Siberchicot\", role = c(\"aut\", \"cre\"), email = \"aurelie.siberchicot@univ-lyon1.fr\"))",
-      "Imports": [
-        "graphics",
-        "grDevices",
-        "stats",
-        "utils"
-      ],
-      "Suggests": [
-        "knitr",
-        "rmarkdown",
-        "rticles"
-      ],
-      "Description": "Several tools for assessing the quality of fit of a gaussian nonlinear model are provided.",
-      "URL": "https://github.com/lbbe-software/nlstools",
-      "BugReports": "https://github.com/lbbe-software/nlstools/issues",
-      "License": "GPL-3",
-      "Encoding": "UTF-8",
-      "LazyData": "true",
-      "VignetteBuilder": "knitr",
-      "NeedsCompilation": "no",
-      "Author": "Florent Baty [aut], Marie-Laure Delignette-Muller [aut], Sandrine Charles [ctb], Jean-Pierre Flandrois [ctb], Christian Ritz [ctb], Aurelie Siberchicot [aut, cre]",
-      "Maintainer": "Aurelie Siberchicot <aurelie.siberchicot@univ-lyon1.fr>",
       "Repository": "CRAN"
     },
     "nnet": {
@@ -6854,23 +6716,6 @@
       "NeedsCompilation": "yes",
       "Author": "Hadley Wickham [aut, cre] (ORCID: <https://orcid.org/0000-0003-4757-117X>), Lionel Henry [aut], Posit Software, PBC [cph, fnd] (ROR: <https://ror.org/03wc8by49>)",
       "Maintainer": "Hadley Wickham <hadley@posit.co>",
-      "Repository": "CRAN"
-    },
-    "quadprog": {
-      "Package": "quadprog",
-      "Version": "1.5-8",
-      "Source": "Repository",
-      "Type": "Package",
-      "Title": "Functions to Solve Quadratic Programming Problems",
-      "Date": "2019-11-20",
-      "Author": "S original by Berwin A. Turlach <Berwin.Turlach@gmail.com>  R port by Andreas Weingessel <Andreas.Weingessel@ci.tuwien.ac.at> Fortran contributions from Cleve Moler (dposl/LINPACK and (a modified version of) dpodi/LINPACK)",
-      "Maintainer": "Berwin A. Turlach <Berwin.Turlach@gmail.com>",
-      "Description": "This package contains routines and documentation for solving quadratic programming problems.",
-      "Depends": [
-        "R (>= 3.1.0)"
-      ],
-      "License": "GPL (>= 2)",
-      "NeedsCompilation": "yes",
       "Repository": "CRAN"
     },
     "rMR": {
@@ -7995,7 +7840,7 @@
     },
     "sdmTMB": {
       "Package": "sdmTMB",
-      "Version": "1.1.0.9005",
+      "Version": "1.2.0.9026",
       "Source": "GitHub",
       "Type": "Package",
       "Title": "Spatial and Spatiotemporal SPDE-Based GLMMs with 'TMB'",
@@ -8025,6 +7870,7 @@
         "nlme",
         "reformulas (>= 0.4.4)",
         "rlang",
+        "RTMB (>= 1.9)",
         "stats",
         "TMB (>= 1.8.0)"
       ],
@@ -8042,6 +7888,9 @@
         "ggplot2",
         "knitr",
         "lme4",
+        "loo",
+        "MASS",
+        "numDeriv",
         "rmarkdown",
         "sf",
         "spatstat.data",
@@ -8049,11 +7898,8 @@
         "testthat",
         "tibble",
         "visreg",
-        "waywiser"
-      ],
-      "LinkingTo": [
-        "RcppEigen",
-        "TMB"
+        "waywiser",
+        "withr"
       ],
       "VignetteBuilder": "knitr",
       "ByteCompile": "true",
@@ -8062,18 +7908,15 @@
       "Encoding": "UTF-8",
       "LazyData": "true",
       "Roxygen": "list(markdown = TRUE)",
-      "SystemRequirements": "GNU make",
-      "Config/roxygen2/version": "8.1.0",
+      "Config/roxygen2/version": "8.1.1",
+      "Author": "Sean C. Anderson [aut, cre] (ORCID: <https://orcid.org/0000-0001-9563-1937>), Eric J. Ward [aut] (ORCID: <https://orcid.org/0000-0002-4359-0296>), Philina A. English [aut] (ORCID: <https://orcid.org/0000-0003-2992-6782>), Lewis A. K. Barnett [aut] (ORCID: <https://orcid.org/0000-0002-9381-8375>), James T. Thorson [aut, cph] (ORCID: <https://orcid.org/0000-0001-7415-1010>, VAST author), Joe Watson [ctb] (Censored Poisson), Julia Indivero [ctb] (ORCID: <https://orcid.org/0000-0001-5310-9542>, Vignette writing), Jillian C. Dunic [ctb] (ORCID: <https://orcid.org/0000-0002-0729-3083>), Joseph Barss [ctb], Cole C. Monnahan [ctb, cph] (ORCID: <https://orcid.org/0000-0003-0871-6700>, VAST contributor), Mollie Brooks [ctb, cph] (ORCID: <https://orcid.org/0000-0001-6963-8326>, glmmTMB author), Ben Bolker [ctb, cph] (ORCID: <https://orcid.org/0000-0002-2127-0443>, glmmTMB author), Kasper Kristensen [ctb, cph] (TMB/glmmTMB author), Martin Maechler [ctb, cph] (ORCID: <https://orcid.org/0000-0002-8685-9910>, glmmTMB author), Arni Magnusson [ctb, cph] (ORCID: <https://orcid.org/0000-0003-2769-6741>, glmmTMB author), Hans J. Skaug [ctb, cph] (glmmTMB author, SPDE barrier), Anders Nielsen [ctb, cph] (ORCID: <https://orcid.org/0000-0001-9683-9262>, glmmTMB author), Casper Berg [ctb, cph] (ORCID: <https://orcid.org/0000-0002-3812-5269>, glmmTMB author), Koen van Bentham [ctb, cph] (glmmTMB author), Olav Nikolai Breivik [ctb, cph] (SPDE barrier), Simon Wood [ctb, cph] (mgcv: smoother prediction), Paul-Christian Bürkner [ctb, cph] (brms: smoother matrix parsing), His Majesty the King in Right of Canada, as represented by the Minister of the Department of Fisheries and Oceans [cph]",
+      "Maintainer": "Sean C. Anderson <sean@seananderson.ca>",
       "RemoteType": "github",
       "RemoteHost": "api.github.com",
-      "RemoteRepo": "sdmTMB",
       "RemoteUsername": "sdmTMB",
-      "RemotePkgRef": "sdmTMB/sdmTMB",
-      "RemoteRef": "HEAD",
-      "RemoteSha": "c01b115589c724a8e8db19095a4f635cad042b56",
-      "NeedsCompilation": "yes",
-      "Author": "Sean C. Anderson [aut, cre] (ORCID: <https://orcid.org/0000-0001-9563-1937>), Eric J. Ward [aut] (ORCID: <https://orcid.org/0000-0002-4359-0296>), Philina A. English [aut] (ORCID: <https://orcid.org/0000-0003-2992-6782>), Lewis A. K. Barnett [aut] (ORCID: <https://orcid.org/0000-0002-9381-8375>), James T. Thorson [aut, cph] (ORCID: <https://orcid.org/0000-0001-7415-1010>, VAST author), Joe Watson [ctb] (Censored Poisson), Julia Indivero [ctb] (ORCID: <https://orcid.org/0000-0001-5310-9542>, Vignette writing), Jillian C. Dunic [ctb] (ORCID: <https://orcid.org/0000-0002-0729-3083>), Joseph Barss [ctb], Cole C. Monnahan [ctb, cph] (ORCID: <https://orcid.org/0000-0003-0871-6700>, VAST contributor), Mollie Brooks [ctb, cph] (ORCID: <https://orcid.org/0000-0001-6963-8326>, glmmTMB author), Ben Bolker [ctb, cph] (ORCID: <https://orcid.org/0000-0002-2127-0443>, glmmTMB author), Kasper Kristensen [ctb, cph] (TMB/glmmTMB author), Martin Maechler [ctb, cph] (ORCID: <https://orcid.org/0000-0002-8685-9910>, glmmTMB author), Arni Magnusson [ctb, cph] (ORCID: <https://orcid.org/0000-0003-2769-6741>, glmmTMB author), Hans J. Skaug [ctb, cph] (glmmTMB author, SPDE barrier), Anders Nielsen [ctb, cph] (ORCID: <https://orcid.org/0000-0001-9683-9262>, glmmTMB author), Casper Berg [ctb, cph] (ORCID: <https://orcid.org/0000-0002-3812-5269>, glmmTMB author), Koen van Bentham [ctb, cph] (glmmTMB author), Olav Nikolai Breivik [ctb, cph] (SPDE barrier), Simon Wood [ctb, cph] (mgcv: smoother prediction), Paul-Christian Bürkner [ctb, cph] (brms: smoother matrix parsing), His Majesty the King in Right of Canada, as represented by the Minister of the Department of Fisheries and Oceans [cph]",
-      "Maintainer": "Sean C. Anderson <sean@seananderson.ca>"
+      "RemoteRepo": "sdmTMB",
+      "RemoteRef": "main",
+      "RemoteSha": "13c6cd3e58479bb8e42079cd782c6f73a22adb63"
     },
     "selectr": {
       "Package": "selectr",
@@ -9739,87 +9582,6 @@
       "NeedsCompilation": "no",
       "Author": "Simon Garnier [aut, cre], Noam Ross [ctb, cph], Bob Rudis [ctb, cph], Marco Sciaini [ctb, cph], Antônio Pedro Camargo [ctb, cph], Cédric Scherer [ctb, cph]",
       "Repository": "CRAN"
-    },
-    "visreg": {
-      "Package": "visreg",
-      "Version": "3.0.0",
-      "Source": "Repository",
-      "Title": "Visualization of Regression Models",
-      "Authors@R": "c( person(\"Patrick\", \"Breheny\", role=c(\"aut\",\"cre\"), email=\"patrick-breheny@uiowa.edu\", comment=c(ORCID=\"0000-0002-0650-1119\")), person(\"Woodrow\", \"Burchett\", role=c(\"ctb\")))",
-      "Description": "Provides a convenient interface for constructing plots to visualize the fit of regression models arising from a wide variety of models in R ('lm', 'glm', 'coxph', 'rlm', 'gam', 'locfit', 'lmer', 'randomForest', etc.)",
-      "License": "GPL-3",
-      "URL": "https://pbreheny.github.io/visreg/, https://github.com/pbreheny/visreg",
-      "BugReports": "https://github.com/pbreheny/visreg/issues",
-      "Depends": [
-        "R (>= 4.1)"
-      ],
-      "Imports": [
-        "rlang",
-        "ggplot2"
-      ],
-      "Suggests": [
-        "glmmTMB",
-        "knitr",
-        "lattice",
-        "lme4",
-        "MASS",
-        "Matrix",
-        "quarto",
-        "rgl",
-        "survival",
-        "tinytest"
-      ],
-      "Enhances": [
-        "nlme"
-      ],
-      "VignetteBuilder": "quarto",
-      "SystemRequirements": "Quarto command line tool",
-      "Encoding": "UTF-8",
-      "Config/roxygen2/version": "8.0.0",
-      "NeedsCompilation": "no",
-      "Author": "Patrick Breheny [aut, cre] (ORCID: <https://orcid.org/0000-0002-0650-1119>), Woodrow Burchett [ctb]",
-      "Maintainer": "Patrick Breheny <patrick-breheny@uiowa.edu>",
-      "Repository": "CRAN"
-    },
-    "vocc": {
-      "Package": "vocc",
-      "Version": "0.1.1",
-      "Source": "GitHub",
-      "Type": "Package",
-      "Title": "Functions for Calculating the Velocity of Climate Change",
-      "Authors@R": "c(person(\"Christopher\", \"Brown\", email = \"christo.j.brown@gmail.com\", role = c(\"aut\", \"cre\")), person(\"David\", \"Schoeman\", email = \"dschoema@usc.edu.au\", role = c(\"aut\")))",
-      "Description": "Functions for calculating the velocity of climate change from grid based temperature data.",
-      "License": "MIT + file LICENSE",
-      "RoxygenNote": "6.1.1",
-      "Depends": [
-        "R (>= 3.2.0)"
-      ],
-      "Imports": [
-        "CircStats",
-        "dplyr",
-        "purrr",
-        "sf",
-        "tidyr",
-        "magrittr",
-        "raster",
-        "rlang"
-      ],
-      "Suggests": [
-        "knitr",
-        "rmarkdown"
-      ],
-      "VignetteBuilder": "knitr",
-      "Encoding": "UTF-8",
-      "LazyData": "true",
-      "RemoteType": "github",
-      "RemoteHost": "api.github.com",
-      "RemoteRepo": "vocc",
-      "RemoteUsername": "seananderson",
-      "RemoteRef": "6844c195037b8a3b6086863796172c5604f8aabf",
-      "RemoteSha": "6844c195037b8a3b6086863796172c5604f8aabf",
-      "NeedsCompilation": "no",
-      "Author": "Christopher Brown [aut, cre], David Schoeman [aut]",
-      "Maintainer": "Christopher Brown <christo.j.brown@gmail.com>"
     },
     "vroom": {
       "Package": "vroom",
