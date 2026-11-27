@@ -102,7 +102,7 @@ pp <- plot_map +
 p1 <- pp +
   geom_raster(data = env_vars, aes(X * 1000, Y * 1000, fill = mean_temp), alpha = 0.9) +
   scale_fill_viridis(option = "magma", name = "°C") +
-  geom_sf(size = 0.2, color = "grey80") +
+  geom_sf(fill = "#E2E5E6", color = "#787E7F", linewidth = 0.2) +
   theme(
     axis.title.x = element_blank(),
     axis.text.x = element_blank(),
@@ -120,7 +120,7 @@ p1 <- pp +
 p2 <- pp +
   geom_raster(data = env_vars, aes(X * 1000, Y * 1000, fill = mean_sal), alpha = 0.9) +
   scale_fill_viridis(option = "cividis", name = "psu") +
-  geom_sf(size = 0.2, color = "grey80") +
+  geom_sf(fill = "#E2E5E6", color = "#787E7F", linewidth = 0.2) +
   theme(
     axis.title.x = element_blank(),
     axis.text.x = element_blank(),
@@ -134,7 +134,7 @@ p2 <- pp +
 p3 <- pp +
   geom_raster(data = env_vars, aes(X * 1000, Y * 1000, fill = mean_oxy), alpha = 0.9) +
   scale_fill_viridis(option = "mako", name = expression(paste("O"[2], " (ml/L)"))) +
-  geom_sf(size = 0.2, color = "grey80") +
+  geom_sf(fill = "#E2E5E6", color = "#787E7F", linewidth = 0.2) +
   annotate("text", label = "(c)", x = -Inf, y = Inf, vjust = 1.5, hjust = -0.9, color = "gray40", size = 3) +
   theme(
     axis.title.x = element_blank(),
@@ -148,14 +148,14 @@ p3 <- pp +
 p4 <- pp +
   geom_raster(data = env_vars, aes(X * 1000, Y * 1000, fill = temp_slope), alpha = 0.9) +
   scale_fill_gradient2(name = "°C/decade", high = pal[11], low = pal[1], breaks = c(0, 0.5, 1)) +
-  geom_sf(size = 0.2, color = "grey80") +
+  geom_sf(fill = "#E2E5E6", color = "#787E7F", linewidth = 0.2) +
   theme(axis.title.x = element_blank()) +
   annotate("text", label = "(d)", x = -Inf, y = Inf, vjust = 1.5, hjust = -0.9, color = "gray40", size = 3)
 
 p5 <- pp +
   geom_raster(data = env_vars, aes(X * 1000, Y * 1000, fill = sal_slope), alpha = 0.9) +
   scale_fill_gradient2(name = "psu/decade", high = pal[11], low = pal[1], breaks = c(0, 0.5, 1)) +
-  geom_sf(size = 0.2, color = "grey80") +
+  geom_sf(fill = "#E2E5E6", color = "#787E7F", linewidth = 0.2) +
   theme(
     axis.title.y = element_blank(),
     axis.text.y = element_blank(),
@@ -166,7 +166,7 @@ p5 <- pp +
 p6 <- pp +
   geom_raster(data = env_vars, aes(X * 1000, Y * 1000, fill = oxy_slope), alpha = 0.9) +
   scale_fill_gradient2(name = expression(paste("O"[2], "/decade")), high = pal[11], low = pal[1], breaks = c(-1, -0.5, 0)) +
-  geom_sf(size = 0.2, color = "grey80") +
+  geom_sf(fill = "#E2E5E6", color = "#787E7F", linewidth = 0.2) +
   theme(
     axis.title.x = element_blank(),
     axis.title.y = element_blank(),

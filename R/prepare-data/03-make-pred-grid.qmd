@@ -111,7 +111,7 @@ pred_grid$lat <- lonlat[, 2]
 ggplot(filter(pred_grid, year == 1999), aes(lon, lat)) + geom_point()
 
 # Add depth now to remove islands and remaining land
-dep_raster <- terra::rast("/Users/maxlindmark/Dropbox/Max work/R/pred-prey-overlap/data/covariates/depth/Mean depth natural colour (with land).nc")
+dep_raster <- terra::rast("/Users/maxlindmark/Dropbox/max-work/R/pred-prey-overlap/data/covariates/depth/Mean depth natural colour (with land).nc")
 
 pred_grid$depth <- terra::extract(dep_raster, pred_grid |> dplyr::select(lon, lat))$elevation*-1
 
@@ -147,7 +147,7 @@ print(nc_open(paste0(home, "/data/covariates/cmems_mod_bal_bgc_my_P1M-m_17422910
 
 oxy_tibble <- tidync(paste0(home, "/data/covariates/cmems_mod_bal_bgc_my_P1M-m_1742291088556.nc")) |>
   hyper_tibble() |>
-  mutate(date = as_datetime(time, origin = "1970-01-01")) |>
+  mutate(date = as_datetime(time)) |>
   mutate(
     month = month(date),
     day = day(date),
@@ -162,7 +162,7 @@ print(nc_open(paste0(home, "/data/covariates/cmems_mod_bal_phy_my_P1M-m_17422909
 
 st_tibble <- tidync(paste0(home, "/data/covariates/cmems_mod_bal_phy_my_P1M-m_1742290961273.nc")) |>
   hyper_tibble() |>
-  mutate(date = as_datetime(time, origin = "1970-01-01")) |>
+  mutate(date = as_datetime(time)) |>
   mutate(
     month = month(date),
     day = day(date),

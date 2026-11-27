@@ -34,8 +34,9 @@ library(viridis)
 library(RColorBrewer)
 library(here)
 
+
 # Source code for map plots
-devtools::source_url("https://raw.githubusercontent.com/maxlindmark/spatial-metabolic-index/main/R/functions/map-plot.R")
+source(here::here("R/functions/map-plot.R"))
 options(ggplot2.continuous.colour = "viridis")
 
 # Set path
@@ -122,6 +123,23 @@ fit_one <- function(rhs, priors, dd, mesh, spatial_varying = NULL) {
     "density ~ 0 + year_f + (1|month_f)",
     " + sal_sc + depth_sc + depth_sq + ", rhs
   ))
+  # Estimate breakpoint by profile likelihood, see 01 and link to sdmTMB
+  if (str_detect(rhs, "breakpt\\(")) {
+    p <- profile_breakpt(form,
+      data = dd,
+      mesh = mesh,
+      family = tweedie(link = "log"),
+      spatiotemporal = "iid",
+      spatial = "on",
+      spatial_varying = spatial_varying,
+      time = "year",
+      priors = priors
+    )
+    fit <- p$fit
+    p$fit <- NULL
+    fit$breakpt_profile <- p
+    return(fit)
+  }
   fit <- sdmTMB(form,
     data = dd,
     mesh = mesh,
@@ -135,25 +153,62 @@ fit_one <- function(rhs, priors, dd, mesh, spatial_varying = NULL) {
   run_extra_optimization(fit)
 }
 
-# For making the counterfactual plot, I need to make a prediction. I don't want to
-# have to select a given year, but predict for an average year. Since year_f is fixed,
-# I need to manipulate the TMB object. In addition, I want to predict without epsilon.
-# The approach is to solve for the random effects once using the TRUE b_j (original
-# projection onto the new grid), then modify b_j in that already-solved parameter
-# vector and call report(). report() doesn't optimise anything, so the random effects
-# stay exactly as correctly solved, and only the fixed effect changes.
-# This is validated in R/99-test-param-manipulation.R:
+# Conditional predictions that include uncertainty in the oxygen breakpoint, following the sdmTMB threshold-models vignette (https://github.com/sdmTMB/sdmTMB/blob/main/vignettes/articles/threshold-models.Rmd). The final model is refit at evenly spaced fixed breakpoints across the range where its profile is within nll_within negative log likelihood units of the minimum, each fit is weighted by its likelihood (the profile as an approximate posterior for the breakpoint with a flat prior), and the link-scale predictions are averaged. The mixture variance is the weighted average of the within-fit variances plus the spread of the means across breakpoints
+n_cuts <- 15
+nll_within <- 4
+
+# Where the profile crosses nll_within, between the outermost fit inside and the next fit outside (linear interpolation), so breakpoints just beyond the outermost fit inside aren't left out; the outermost fit inside if there is no fit outside
+crossing <- function(prof, side) {
+  prof <- arrange(prof, cut)
+  inside <- which(prof$dnll < nll_within)
+  j <- if (side == "lower") min(inside) else max(inside)
+  k <- if (side == "lower") j - 1 else j + 1
+  if (k < 1 || k > nrow(prof)) {
+    return(prof$cut[j])
+  }
+  approx(prof$dnll[c(j, k)], prof$cut[c(j, k)], xout = nll_within)$y
+}
+
+# Refit a model with the breakpoint fixed at `cut` (the slope is estimated), starting from the parameter list `start` of the best fit
+fit_at_cut <- function(rhs, dd, mesh, start, cut, spatial_varying = NULL) {
+  form <- as.formula(paste0(
+    "density ~ 0 + year_f + (1|month_f)",
+    " + sal_sc + depth_sc + depth_sq + ", rhs
+  ))
+  start$b_threshold[2] <- cut
+  sdmTMB(form,
+    data = dd,
+    mesh = mesh,
+    family = tweedie(link = "log"),
+    spatiotemporal = "iid",
+    spatial = "on",
+    spatial_varying = spatial_varying,
+    time = "year",
+    control = sdmTMBcontrol(
+      start = start,
+      map = list(b_threshold = factor(c(1, NA))), # estimate the slope, fix the breakpoint
+      multiphase = FALSE
+    )
+  )
+}
+
+# Weighted mean and mixture standard error of link-scale predictions from a list of fits
+mix_predict <- function(fits, w, newdata) {
+  preds <- lapply(fits, predict, newdata = newdata, re_form = NA, re_form_iid = NA, se_fit = TRUE)
+  mu <- sapply(preds, \(p) as.numeric(p$est))
+  s <- sapply(preds, \(p) as.numeric(p$est_se))
+  est_mix <- drop(mu %*% w)
+  v_within <- drop(s^2 %*% w) # average within-fit variance
+  v_between <- drop((mu - est_mix)^2 %*% w) # spread of the means across breakpoints
+  tibble(est_mix = est_mix, est_se_mix = sqrt(v_within + v_between))
+}
+
+# For the counterfactual predictions, I want to predict for an average year rather than a given year, and without the spatiotemporal random effects. Since year_f is a fixed effect, I manipulate the model object: take the object that projects onto the new grid, set the year effects in the fitted parameter vector to their mean, and call report(). report() doesn't optimise anything, so the random effects stay at their fitted values and only the fixed effects change. The approach is validated in R/99-test-param-manipulation.R (written for the earlier C++ TMB backend)
 
 # Helper functions to do this inside the loop:
 counterfactual_components <- function(m, newdata, neutralize_year = TRUE) {
-  tmb_data <- predict(m, newdata = newdata, return_tmb_data = TRUE)
-  obj <- TMB::MakeADFun(
-    data = tmb_data, parameters = get_pars(m),
-    map = m$tmb_map, random = m$tmb_random,
-    DLL = "sdmTMB", silent = TRUE
-  )
-  obj$fn(m$model$par) # solve once, with the TRUE fitted parameters
-  par <- obj$env$last.par.best
+  obj <- predict(m, newdata = newdata, return_tmb_object = TRUE)$obj
+  par <- m$last.par.best
 
   if (neutralize_year) {
     n_year_terms <- sum(str_starts(tidy(m)$term, "year_f"))
@@ -186,8 +241,8 @@ combine_eta <- function(components, index_sc_val = NULL) {
 }
 
 # For the simulation-based uncertainty on occupancy transitions (net/gain/loss/turnover), 
-# mirror what predict.sdmTMB(nsim > 0) does
-# draw the joint (fixed + random effect) parameter vector from the joint precision,
+# mirror what predict.sdmTMB(nsim > 0) does.
+# Draw the joint (fixed + random effect) parameter vector from the joint precision,
 # then report() each draw. comp_median/comp_env_low/comp_env_high share identical fitted
 # parameters (only their proj_* projection matrices differ across newdata grids), so t_draws is
 # drawn once per group and reported through all three objects.
@@ -196,6 +251,14 @@ n_sims <- 500
 # This function gets the linear predictor omitting spatiotemporal random effects
 eta_from_report <- function(rep, index_sc_val) {
   as.vector(rep$proj_fe[, 1] + rep$proj_omega_s_A[, 1] + rep$proj_zeta_s_A[, 1, 1] * index_sc_val)
+}
+
+# Occupancy threshold, defined as the density at the edge of the smallest set of cells that holds "occ_prop" of the total biomass (cells sorted from highest to lowest density)
+occ_prop <- 0.9
+
+cumbio_thresh <- function(est, prop) {
+  est_sorted <- sort(est, decreasing = TRUE)
+  est_sorted[which(cumsum(est_sorted) >= prop * sum(est_sorted))[1]]
 }
 
 # Reduces one occupied/not-occupied comparison to summaries, so the 500 gridded predictions are not stored
@@ -218,11 +281,17 @@ res_list <- list()
 coef_list <- list()
 scenario_pred_list <- list()
 occupancy_sims_list <- list()
-#cog_list <- list()
 eao_list <- list()
 index_list <- list()
+san_list <- list()
+profile_list <- list()
+breakpt_list <- list()
+mix_weight_list <- list()
 
 for (i in unique(d$group)) {
+  # Seed per group so residual simulations and parameter draws are reproducible, also when running a single group
+  set.seed(99)
+
   dd <- d |> filter(group == i)
 
   mesh <- make_mesh(dd, xy_cols = c("X", "Y"), cutoff = 15)
@@ -261,6 +330,13 @@ for (i in unique(d$group)) {
     spatial_varying = ~ 0 + index_sc
   )
 
+  # Convergence checks for both the base model (used for the index) and the SVC model
+  san_list[[i]] <- bind_rows(
+    as_tibble(sanity(m_base, silent = TRUE)) |> mutate(model = "m_base"),
+    as_tibble(sanity(m, silent = TRUE)) |> mutate(model = "m")
+  ) |>
+    mutate(group = i)
+
   # Plot residuals
   res <- simulate(m, nsim = 300, type = "mle-mvn") |>
     dharma_residuals(m, plot = FALSE) |>
@@ -269,7 +345,22 @@ for (i in unique(d$group)) {
   # Store residuals
   res_list[[i]] <- res
 
-  # Extract coefficients
+  # Breakpoint profiles and estimates of the base and SVC models
+  if (!is.null(m$breakpt_profile)) {
+    profile_list[[i]] <- bind_rows(
+      m_base$breakpt_profile$profile |> mutate(model = "m_base"),
+      m$breakpt_profile$profile |> mutate(model = "m")
+    ) |>
+      mutate(group = i)
+
+    breakpt_list[[i]] <- bind_rows(
+      m_base$breakpt_profile$estimate |> mutate(model = "m_base"),
+      m$breakpt_profile$estimate |> mutate(model = "m")
+    ) |>
+      mutate(group = i)
+  }
+
+  # Extract coefficients. The breakpoint is fixed in the final fit, so its confidence interval is the profile likelihood interval
   coef_list[[i]] <- bind_rows(
     tidy(m) |>
       filter(!str_starts(term, "year_f")) |>
@@ -278,16 +369,18 @@ for (i in unique(d$group)) {
       mutate(group = i)
   )
 
-  # Create prediction dfs for conditional effects
+  if (!is.null(m$breakpt_profile)) {
+    coef_list[[i]] <- coef_list[[i]] |>
+      mutate(
+        conf.low = if_else(str_ends(term, "-breakpt"), m$breakpt_profile$estimate$lwr, conf.low),
+        conf.high = if_else(str_ends(term, "-breakpt"), m$breakpt_profile$estimate$upr, conf.high)
+      )
+  }
+
+  # Create prediction dfs for conditional effects, over the ranges plotted in 03. Oxygen is on a fine grid so the rounding of the breakpoint from averaging over breakpoints (below) is resolved in the plots
   nd <- data.frame(expand.grid(
-    temp = seq(min(dd$temp) - 4,
-      max(dd$temp) + 4,
-      length.out = 50
-    ),
-    oxy = seq(min(dd$oxy) - 4,
-      max(dd$oxy) + 4,
-      length.out = 50
-    ),
+    temp = seq(2, 14, length.out = 25),
+    oxy = seq(3, 9, length.out = 150),
     month = 11
   )) |>
     mutate(
@@ -312,7 +405,34 @@ for (i in unique(d$group)) {
       est_se = as.numeric(est_se)
     )
 
+  # Add predictions that include uncertainty in the breakpoint (see mix_predict() above)
+  if (!is.null(m$breakpt_profile)) {
+    prof <- m$breakpt_profile$profile |>
+      filter(convergence == 0) |>
+      mutate(dnll = nll - min(nll))
+
+    cuts <- seq(crossing(prof, "lower"), crossing(prof, "upper"), length.out = n_cuts)
+
+    start <- m$tmb_obj$env$parList() # start from the best fit
+    fits <- lapply(cuts, \(ct) fit_at_cut(bundle$rhs, dd_index, mesh, start, ct, spatial_varying = ~ 0 + index_sc))
+
+    nll <- map_dbl(fits, \(f) f$model$objective)
+    w <- exp(min(nll) - nll)
+    w <- w / sum(w)
+
+    mix_weight_list[[i]] <- tibble(
+      group = i, cut = cuts, nll = nll, weight = w,
+      sanity_ok = map_lgl(fits, \(f) sanity(f, silent = TRUE)$all_ok)
+    )
+
+    pred <- bind_cols(pred, mix_predict(fits, w, nd))
+    rm(fits)
+  }
+
   pred_list[[i]] <- pred
+
+  # Save the final model with strip_sdmTMB()
+  saveRDS(strip_sdmTMB(m), paste0(home, "/output/model02_", i, ".rds"))
 
   # Predict on grid
   p <- predict(m, newdata = pred_grid_i) |> mutate(group = i)
@@ -377,13 +497,13 @@ for (i in unique(d$group)) {
 
   # Draw simulated parameter estimates
   t_draws <- sdmTMB:::rmvnorm_prec(
-    mu = obj_median$env$last.par.best, tmb_sd = sd_report_joint, n_sims = n_sims
+    mu = m$last.par.best, tmb_sd = sd_report_joint, n_sims = n_sims
   )
 
   # Change year_f to mean in every draw the same way as the point estimate
   # (average across year_f within that draw, not the point estimate's mean)
   n_year_terms <- sum(str_starts(tidy(m)$term, "year_f"))
-  b_idx <- which(names(obj_median$env$last.par.best) == "b_j")[seq_len(n_year_terms)]
+  b_idx <- which(names(m$last.par.best) == "b_j")[seq_len(n_year_terms)]
   col_means <- colMeans(t_draws[b_idx, , drop = FALSE])
   t_draws[b_idx, ] <- rep(col_means, each = length(b_idx))
 
@@ -393,9 +513,9 @@ for (i in unique(d$group)) {
   rep_env_high <- purrr::map(draws, obj_env_high$report)
 
   occupancy_sims_list[[i]] <- purrr::map_dfr(seq_len(n_sims), function(s) {
-    # Threshold recomputed per draw (5% of max)
+    # Threshold recomputed per draw
     est_median_s <- exp(eta_from_report(rep_median[[s]], index_med))
-    thresh_s <- 0.05 * max(est_median_s)
+    thresh_s <- cumbio_thresh(est_median_s, occ_prop)
 
     est_env_low_s <- exp(eta_from_report(rep_env_low[[s]], index_med))
     est_env_high_s <- exp(eta_from_report(rep_env_high[[s]], index_med))
@@ -412,15 +532,11 @@ for (i in unique(d$group)) {
   }) |>
     mutate(group = i)
 
-  # Estimate index, cog and eao
+  # Estimate index and eao
   nd_real <- pred_grid_i |> filter(year %in% unique(dd$year) & quarter == 4)
 
   index_list[[i]] <- get_index(m, newdata = nd_real, area = 3 * 3) |>
     mutate(group = i)
-
-  # cog_list[[i]] <- get_cog(m, newdata = nd_real, format = "wide") |>
-  #   mutate_at(c("est_x", "lwr_x", "upr_x", "est_y", "lwr_y", "upr_y"), ~ . * 1000) |>
-  #   mutate(group = i)
 
   eao_list[[i]] <- get_eao(m, newdata = nd_real) |>
     mutate(group = i)
@@ -434,8 +550,21 @@ coef <- dplyr::bind_rows(coef_list)
 scenario_preds <- dplyr::bind_rows(scenario_pred_list)
 occupancy_sims <- dplyr::bind_rows(occupancy_sims_list)
 index <- dplyr::bind_rows(index_list)
-#cogs <- dplyr::bind_rows(cog_list)
 eaos <- dplyr::bind_rows(eao_list)
+san <- dplyr::bind_rows(san_list)
+breakpt_profiles <- dplyr::bind_rows(profile_list)
+breakpt_estimates <- dplyr::bind_rows(breakpt_list)
+mix_weights <- dplyr::bind_rows(mix_weight_list)
+
+san |> as.data.frame()
+
+breakpt_estimates |> as.data.frame()
+
+# Weights of the fixed breakpoints used for the predictions that include breakpoint uncertainty. The end weights should be small
+mix_weights |> as.data.frame()
+
+mix_weights |>
+  summarise(w_first = first(weight), w_last = last(weight), all_ok = all(sanity_ok), .by = group)
 ```
 
 ```{r}
@@ -446,8 +575,10 @@ write_csv(coef, paste0(home, "/output/coefs_02_sdms.csv"))
 write_csv(scenario_preds, paste0(home, "/output/scenario_preds_02_sdms.csv"))
 write_csv(occupancy_sims, paste0(home, "/output/occupancy_sims_02_sdms.csv"))
 write_csv(index, paste0(home, "/output/index_02_sdms.csv"))
-#write_csv(cogs, paste0(home, "/output/cogs_02_sdms.csv"))
 write_csv(eaos, paste0(home, "/output/eaos_02_sdms.csv"))
+write_csv(breakpt_profiles, paste0(home, "/output/breakpt_profiles_02_sdms.csv"))
+write_csv(breakpt_estimates, paste0(home, "/output/breakpt_estimates_02_sdms.csv"))
+write_csv(mix_weights, paste0(home, "/output/breakpt_mix_weights_02_sdms.csv"))
 ```
 
 ## Plot residuals
@@ -465,6 +596,38 @@ res |>
   labs(x = "Observed", y = "Expected")
 
 ggsave(paste0(home, "/figures/supp/qq_sdm_02.pdf"), width = 17, height = 14, units = "cm")
+```
+
+## Plot predicted density
+
+```{r}
+#| warning: false
+#| message: false
+
+# Predicted density (quarter 4) in every other year, one supplementary figure per group with its own colour scale. est is on the link (log) scale. The colour scale is capped at the 99.9th percentile of the plotted densities, so a few extreme cells don't make the rest of the map dark; cells above the cap get the brightest colour
+density_years <- seq(min(preds_grid$year), max(preds_grid$year), by = 2)
+
+for (i in unique(preds_grid$group)) {
+  dens_i <- preds_grid |>
+    filter(group == i, quarter == 4, year %in% density_years) |>
+    mutate(density = exp(est))
+
+  dens_cap <- quantile(dens_i$density, 0.999)
+
+  p <- plot_map_fc +
+    geom_raster(data = dens_i, aes(X * 1000, Y * 1000, fill = density)) +
+    geom_sf(fill = "#E2E5E6", color = "#787E7F", linewidth = 0.2) +
+    scale_fill_viridis(option = "magma", trans = "sqrt", limits = c(0, dens_cap), oob = scales::squish) +
+    # Longitude breaks 3° apart so the labels don't overlap in the narrow panels; limits keep the map extent from plot_map_fc
+    scale_x_continuous(limits = c(xmin2, xmax2), breaks = c(13, 16, 19)) +
+    facet_wrap(~year, ncol = 4) +
+    labs(fill = expression("Density (kg/km"^2 * ")"), title = str_to_sentence(str_replace(i, "_", " "))) +
+    theme(legend.key.width = unit(4, "line"))
+
+  print(p)
+
+  ggsave(paste0(home, "/figures/supp/density_", i, ".pdf"), p, width = 17, height = 20, units = "cm")
+}
 ```
 
 ```{r}

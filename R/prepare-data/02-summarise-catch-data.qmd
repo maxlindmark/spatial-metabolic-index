@@ -27,9 +27,6 @@ library(tidylog)
 library(tidync)
 library(sdmTMB)
 library(devtools)
-library(nls.multstart)
-library(broom)
-library(nlstools)
 library(ncdf4)
 library(ggsidekick)
 theme_set(theme_sleek())
@@ -44,126 +41,44 @@ home <- here::here()
 #| message: false
 #| warnings: false
 
-d <- read_csv(paste0(home, "/data/clean/cpue_length.csv")) |> 
-  filter(year >= 1993)
+tax <- read_csv("https://raw.githubusercontent.com/maxlindmark/BITS/refs/heads/main/output/taxa.csv")
+
+# Keep only the species in the final analysis
+d <- read_csv(paste0(home, "/data/clean/cpue_length.csv")) |>
+  filter(year >= 1993) |>
+  filter(species %in% c("Gadus morhua", "Platichthys flesus", "Pleuronectes platessa"))
 ```
 
-For plaice we only have age at maturity, not size, so let's fit a quick VBGE model to calculate size-at-maturity, before we continue processing the catch data.
+## Size at maturity
 
-```{r fit vbgf}
+Size at 75% maturity (L75, sexes combined, all years; L75 rather than L50 gives more juvenile fish to fit the juvenile models to) for the Baltic stocks covering our data (SD 24-28): eastern Baltic cod (cod.27.24-32), plaice in SD 21-32 (ple.27.21-32), and flounder, which spans two stocks (bzq.27.2425 and bzq.27.2628), so for flounder we use the mean of the two stocks weighted by their sample sizes.
+
+```{r}
 #| message: false
 #| warnings: false
 
-bits_ca <- read_csv(paste0(home, "/data/datras/bits_ca.csv"))
-tax <- read_csv("https://raw.githubusercontent.com/maxlindmark/BITS/refs/heads/main/output/taxa.csv")
+mat_size <- read_csv(paste0(home, "/data/l50/l50_estimates.csv")) |>
+  filter(sex == "Combined",
+         spatial_scale == "Stock",
+         is.na(time_period),
+         ices_stock %in% c("cod.27.24-32", "bzq.27.2425", "bzq.27.2628", "ple.27.21-32")) |>
+  summarise(mat_length = weighted.mean(l75_cm, sample_size), .by = species)
 
-plaice <- bits_ca |> 
-  left_join(tax, by = c("SpecCodeType", "SpecCode")) |> 
-  filter(latin_name == "Pleuronectes platessa") |>  
-  mutate(length_cm = LngtClass,
-         length_cm = ifelse(LngtCode %in% c("0", "."), length_cm/10, length_cm)) |>  
-  drop_na(Age) |>  
-  rename(age = Age) |>  
-  filter(age < 25 & age > 0) |> 
-  filter(length_cm < 120) |> 
-  filter(length_cm > 2)
-
-# Now I need to copy rows with NoAtLngt > 1 so that 1 row = 1 ind
-plaice <- plaice %>% map_df(., rep, .$CANoAtLngt)
-
-ggplot(plaice, aes(factor(age), length_cm)) +
-  geom_jitter()
-
-# Fit VBGE models
-
-VBGF <- function(age,Linf,k) { 
-  Linf*(1 - exp(-k*(age))) 
-}
-
-fit <- nls_multstart(length_cm ~ VBGF(age, Linf, k),
-                     data = plaice,
-                     iter = 500,
-                     start_lower = c(Linf = 10, k = 0.1),
-                     start_upper = c(Linf = 70, k = 0.6),
-                     supp_errors = 'Y')
-
-preds <- augment(fit)
-
-# Size at age 2?
-predict(fit, newdata = data.frame(age = 2))
-
-ggplot() +
-  geom_jitter(data = plaice, aes(factor(age), length_cm), alpha = 0.4, height = 0) +
-  geom_line(data = preds, aes(age, .fitted), color = "tomato3", linewidth = 1)
-
-# Now do whiting
-whiting <- bits_ca |>
-  left_join(tax, by = c("SpecCodeType", "SpecCode")) |>
-  filter(latin_name == "Merlangius merlangus") |>
-  mutate(length_cm = LngtClass,
-         length_cm = ifelse(LngtCode %in% c("0", "."), length_cm/10, length_cm)) |>
-  drop_na(Age) |>
-  rename(age = Age)
-
-# Now I need to copy rows with NoAtLngt > 1 so that 1 row = 1 ind
-whiting <- whiting %>% map_df(., rep, .$CANoAtLngt)
-
-ggplot(whiting, aes(factor(age), length_cm)) +
-  geom_jitter(alpha = 0.4, height = 0)
-
-# Fit VBGE models
-fit <- nls_multstart(length_cm ~ VBGF(age, Linf, k),
-                     data = whiting,
-                     iter = 500,
-                     start_lower = c(Linf = 30, k = 0.05),
-                     start_upper = c(Linf = 70, k = 0.6),
-                     supp_errors = 'Y')
-
-preds <- augment(fit)
-
-# Size at age 2?
-predict(fit, newdata = data.frame(age = 2))
-
-ggplot() +
-  geom_jitter(data = whiting, aes(factor(age), length_cm), alpha = 0.4, height = 0) +
-  geom_line(data = preds, aes(age, .fitted), color = "tomato3", linewidth = 1)
+mat_size
 ```
 
 ```{r}
 #| message: false
 #| warnings: false
 
-# Add in maturity stage
-unique(d$species)
-
-d <- d |>  
-  mutate(maturation_size = NA,
-         maturation_size = ifelse(species == "Gadus morhua", 30, maturation_size), # Lindmark 2020, van Leeuven 2013, note ofc this has changed over time...
-         maturation_size = ifelse(species == "Platichthys flesus", 19, maturation_size), # Erlandsson 2017 (median L50)
-         maturation_size = ifelse(species == "Pleuronectes platessa", 21, maturation_size), # Estimated above based on WGBFAS 50% of 2 year olds being mature
-         maturation_size = ifelse(species == "Limanda limanda", 18, maturation_size), # Stock Annex: Dab (Limanda limanda) in subdivisions 22–32 (Baltic Sea)
-         maturation_size = ifelse(species == "Psetta maxima", 18, maturation_size), # Helcom
-         maturation_size = ifelse(species == "Merlangius merlangus", 24, maturation_size)) |> # Estimated above based age at maturity of 2-3 year olds (Helcom)
-  mutate(life_stage = ifelse(length_cm >= maturation_size, "adult", "juvenile"))
-
-lw_pars <- d |> 
-  drop_na(aL, b) |> 
+lw_pars <- d |>
+  drop_na(aL, b) |>
   summarise(a = mean(aL),
             b = mean(b), .by = species)
 
-max_size <- d |> 
-  filter(density > 0) |> 
+max_size <- d |>
+  filter(density > 0) |>
   summarise(max_length = quantile(length_cm, 0.999), .by = species)
-
-mat_size <- tibble(
-  species = c("Gadus morhua",
-              "Platichthys flesus", 
-              "Pleuronectes platessa", 
-              "Limanda limanda", 
-              "Psetta maxima",
-              "Merlangius merlangus"),
-  mat_length = c(30, 19, 21, 18, 18, 24) 
-)
 
 sizes <- tibble(
   expand_grid(
@@ -178,14 +93,8 @@ sizes <- tibble(
   # representative sizes (geometric mean)
   mutate(rep_length = ifelse(life_stage == "adult",
                              (mat_length*max_length)^0.5,
-                             (min_length*mat_length)^0.5)) |> 
-  # This because we combine all sizes
-  mutate(rep_length = ifelse(common_name %in% c("dab", "turbot", "whiting"),
-                             (min_length*max_length)^0.5,
-                             rep_length)) |> 
-  mutate(life_stage = ifelse(common_name %in% c("dab", "turbot", "whiting"),
-                             "all", life_stage)) |> 
-  mutate(B = round(a*rep_length^b, 0)) |> 
+                             (min_length*mat_length)^0.5)) |>
+  mutate(B = round(a*rep_length^b, 0)) |>
   distinct(species, life_stage, .keep_all = TRUE)
 
 sizes
@@ -205,14 +114,14 @@ d_sum <- d |>
 d |> filter(density == 0) |> distinct(length_cm)
 d |> filter(is.na(length_cm)) |> distinct(density)
 
-empty_hauls <- d |>
-  filter(is.na(length_cm)) |>
-  mutate(life_stage = NA) |>
-  distinct(haul_id, species) |> 
-  replicate_df(time_name = "life_stage", time_values = c("adult", "juvenile")) |> 
-  mutate(density = 0)
+# Every haul × species × life stage; combinations with no catch get density 0. This covers both empty hauls and hauls where only one life stage was caught
+all_combos <- d |>
+  distinct(haul_id, species) |>
+  replicate_df(time_name = "life_stage", time_values = c("adult", "juvenile"))
 
-d_sum <- bind_rows(d_sum, empty_hauls) |> 
+d_sum <- all_combos |>
+  left_join(d_sum, by = c("haul_id", "species", "life_stage")) |>
+  mutate(density = replace_na(density, 0)) |>
   left_join(tax |>
               dplyr::select(latin_name, common_name) |> 
               distinct(latin_name, common_name),
@@ -244,17 +153,6 @@ d_sum |>
   summarise(sum = sum(density), .by = group) |> 
   ggplot(aes(sum, reorder(group, sum))) +
   geom_bar(stat = "identity")
-  
-# Based on this plot, I will collapse dab, whiting and turbot into a single group, and keep juvenile/adult distinction for cod, flounder and plaice
-dwt <- d_sum |> 
-  filter(common_name %in% c("dab", "whiting", "turbot")) |>
-  mutate(density = sum(density), .by = c(haul_id, common_name)) |> 
-  distinct(haul_id, .keep_all = TRUE) |> 
-  mutate(group = paste(common_name, "all", sep = "_"))
-
-d_sum <- d_sum |> 
-  filter(!common_name %in% c("dab", "whiting", "turbot")) |> 
-  bind_rows(dwt)
 
 unique(d_sum$group)
 ```
@@ -275,7 +173,7 @@ print(nc_open(paste0(home, "/data/covariates/cmems_mod_bal_bgc_my_P1M-m_17422910
 
 oxy_tibble <- tidync(paste0(home, "/data/covariates/cmems_mod_bal_bgc_my_P1M-m_1742291088556.nc")) |>
   hyper_tibble() |>
-  mutate(date = as_datetime(time, origin = "1970-01-01")) |>
+  mutate(date = as_datetime(time)) |>
   mutate(
     month = month(date),
     day = day(date),
@@ -290,7 +188,7 @@ print(nc_open(paste0(home, "/data/covariates/cmems_mod_bal_phy_my_P1M-m_17422909
 
 st_tibble <- tidync(paste0(home, "/data/covariates/cmems_mod_bal_phy_my_P1M-m_1742290961273.nc")) |>
   hyper_tibble() |>
-  mutate(date = as_datetime(time, origin = "1970-01-01")) |>
+  mutate(date = as_datetime(time)) |>
   mutate(
     month = month(date),
     day = day(date),
@@ -386,7 +284,7 @@ dd <- bind_rows(env_list) |> drop_na(temp)
 # Add depth now to remove islands and remaining land
 # https://gis.stackexchange.com/questions/411261/read-multiple-layers-raster-from-ncdf-file-using-terra-package
 # https://emodnet.ec.europa.eu/geoviewer/
-dep_raster <- terra::rast("/Users/maxlindmark/Dropbox/Max work/R/pred-prey-overlap/data/covariates/depth/Mean depth natural colour (with land).nc")
+dep_raster <- terra::rast("/Users/maxlindmark/Dropbox/max-work/R/pred-prey-overlap/data/covariates/depth/Mean depth natural colour (with land).nc")
 #crs(dep_raster, proj = TRUE)
 #plot(dep_raster)
 

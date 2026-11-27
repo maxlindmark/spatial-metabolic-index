@@ -52,7 +52,7 @@ plot_map <-
   xlim(xmin2, xmax2) +
   ylim(ymin2, ymax2) +
   labs(x = "Longitude", y = "Latitude") +
-  geom_sf(size = 0.2, color = "grey80") + 
+  geom_sf(fill = "#E2E5E6", color = "#787E7F", linewidth = 0.2) + 
   theme_sleek() +
   guides(colour = guide_colorbar(title.position = "top", title.hjust = 0.5),
          fill = guide_colorbar(title.position = "top", title.hjust = 0.5)) +
@@ -63,7 +63,7 @@ plot_map_fc <-
   xlim(xmin2, xmax2) +
   ylim(ymin2, ymax2) +
   labs(x = "Longitude", y = "Latitude") +
-  geom_sf(size = 0.2, color = "grey80") + 
+  geom_sf(fill = "#E2E5E6", color = "#787E7F", linewidth = 0.2) + 
   theme_facet_map() +
   guides(colour = guide_colorbar(title.position = "top", title.hjust = 0.5),
          fill = guide_colorbar(title.position = "top", title.hjust = 0.5)) +

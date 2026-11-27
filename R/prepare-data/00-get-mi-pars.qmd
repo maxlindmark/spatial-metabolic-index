@@ -203,15 +203,9 @@ mi_params <- o2_new |>
          E = fe$E) |>
   rename(species = spc, 
          A_0 = A0_o2) |>
-  mutate(species = ifelse(species == "AtlanticCod", "cod", as.character(species)))
-  
-# Add whiting and turbot... They get place and cod parameters
-wt <- mi_params |> 
-  slice(1:2) |> 
-  mutate(species = c("turbot", "whiting"))
-
-mi_params <- mi_params |> 
-  bind_rows(wt)
+  mutate(species = ifelse(species == "AtlanticCod", "cod", as.character(species))) |>
+  # Keep only the species in the final analysis
+  filter(species %in% c("cod", "flounder", "plaice"))
 
 # Save!
 write_csv(mi_params, file = paste0(home, "/data/clean/mi_params.csv"))

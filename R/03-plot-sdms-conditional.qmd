@@ -41,7 +41,7 @@ library(egg)
 library(ggstats)
 library(concaveman)
 
-devtools::source_url("https://raw.githubusercontent.com/maxlindmark/spatial-metabolic-index/main/R/functions/map-plot.R")
+source(here::here("R/functions/map-plot.R"))
 options(ggplot2.continuous.colour = "viridis")
 
 pal_temp <- brewer.pal(n = 10, name = "Paired")[c(2, 6)]
@@ -58,8 +58,8 @@ home <- here::here()
 #| message: false
 
 preds <- read_csv(paste0(home, "/output/conditional_02_sdms.csv")) |>
-  filter(oxy > 3 & oxy < 9) |>
-  filter(temp > 2 & temp < 14) |>
+  filter(oxy >= 3 & oxy <= 9) |>
+  filter(temp >= 2 & temp <= 14) |>
   separate(group, c("species", "life_stage"), sep = "_", remove = FALSE) |>
   mutate(
     species = str_to_title(species),
@@ -72,6 +72,9 @@ preds <- read_csv(paste0(home, "/output/conditional_02_sdms.csv")) |>
       )
     )
   ) |>
+  # Use the predictions that include uncertainty in the oxygen breakpoint (averaged over fits at fixed breakpoints, see 02); the predictions with the breakpoint fixed at its best value are kept as est_best
+  rename(est_best = est, est_se_best = est_se) |>
+  mutate(est = est_mix, est_se = est_se_mix) |>
   mutate(
     est_sc = exp(est) / max(exp(est)),
     .by = group
@@ -91,13 +94,6 @@ grid_preds <- read_csv(paste0(home, "/output/pred_grids_02_sdms.csv")) |>
     )
   ) |>
   mutate(est = exp(est))
-
-cogs <- read_csv(paste0(home, "/output/cogs_02_sdms.csv")) |>
-  separate(group, c("species", "life_stage"), sep = "_", remove = FALSE) |>
-  mutate(
-    species = str_to_title(species),
-    life_stage = str_to_title(life_stage)
-  )
 
 eaos <- read_csv(paste0(home, "/output/eaos_02_sdms.csv")) |>
   separate(group, c("species", "life_stage"), sep = "_", remove = FALSE) |>
@@ -273,7 +269,7 @@ ggplot() +
     linetype = 2, alpha = 0.5, linewidth = 0.4
   ) +
   geom_line(data = preds, aes(oxy, est, color = temp, group = temp)) +
-  scale_color_viridis(option = "plasma") +
+  scale_color_viridis(option = "plasma", end = 0.9) +
   labs(
     x = "Oxygen (ml/L)",
     y = expression(paste("Log biomass density (kg/km"^2, ")")),
@@ -297,7 +293,8 @@ ggplot() +
     data = wi_median_temp, aes(xintercept = Median_temp),
     linetype = 2, alpha = 0.5, linewidth = 0.4
   ) +
-  geom_line(data = preds, aes(temp, est, color = oxy, group = oxy)) +
+  # Every 10th oxygen value, since the oxygen grid is fine (see 02)
+  geom_line(data = preds |> filter(dense_rank(oxy) %% 10 == 1), aes(temp, est, color = oxy, group = oxy)) +
   labs(
     x = "Temperature (°C)",
     y = expression(paste("Log biomass density (kg/km"^2, ")")),
@@ -436,7 +433,7 @@ p1 <- eao_index_df |>
   ggplot(aes(index_sc, est_sc, size = index_sc, color = year)) +
   geom_point(alpha = 0.8) +
   scale_color_viridis(end = 0.92, option = "magma") +
-  scale_size_continuous(range = c(0.6, 4)) +
+  scale_size_continuous(range = c(0.6, 3.5)) +
   guides(color = "none", size = "none") +
   geom_smooth(aes(index_sc, est_sc),
     se = FALSE,
@@ -458,13 +455,39 @@ tag_facet(p1, fontface = 1, col = "gray30", size = 3, x = Inf, hjust = 1.5)
 ggsave(paste0(home, "/figures/eao_index.pdf"), width = 18, height = 11, units = "cm")
 ```
 
+## Biomass index
+
+```{r}
+#| warning: false
+#| message: false
+
+# Biomass index (quarter 4) from the final models in 02, in 1000 tonnes (the index is in kg)
+p1 <- index |>
+  ggplot(aes(year, est / 1e6)) +
+  geom_ribbon(aes(ymin = lwr / 1e6, ymax = upr / 1e6), alpha = 0.3, fill = "steelblue2") +
+  geom_line(color = "steelblue4") +
+  facet_grid2(life_stage ~ species, scales = "free_y", independent = "y") +
+  labs(x = "Year", y = "Biomass index (1000 tonnes)")
+
+tag_facet(p1, fontface = 1, col = "gray30", size = 3, x = -Inf, hjust = -0.5)
+
+ggsave(paste0(home, "/figures/supp/biomass_index.pdf"), width = 18, height = 11, units = "cm")
+```
+
 ## Plot effects of area occupied by scenario (environment vs abundance)
 
 ```{r}
-# Threshold is 5% of the median scenario's own max density, computed per group2
+# Occupancy threshold, per group2: the density at the edge of the smallest set of cells in the median-state map that holds occ_prop of the total biomass (cells sorted from highest to lowest density). The same function is used for the simulations in 02
+occ_prop <- 0.9
+
+cumbio_thresh <- function(est, prop) {
+  est_sorted <- sort(est, decreasing = TRUE)
+  est_sorted[which(cumsum(est_sorted) >= prop * sum(est_sorted))[1]]
+}
+
 thresh_df <- scenario_pred |>
   dplyr::filter(scenario == "joint", level == "median") |>
-  dplyr::summarise(thresh = 0.05 * max(est), .by = c(group2, species, life_stage))
+  dplyr::summarise(thresh = cumbio_thresh(est, occ_prop), .by = c(group2, species, life_stage))
 
 scenario_labels <- c(
   environment = 'atop("Cool+High O"[2] * " " %->% " Warm+Low O"[2], "Abundance Held At Median")',
@@ -568,7 +591,7 @@ plot_scenario_stage <- function(stage) {
       fill = guide_legend(override.aes = list(alpha = 1, colour = c("grey60", NA, NA), linewidth = 0.4)),
       color = "none"
     ) +
-    geom_sf(size = 0.4, color = "grey80") +
+    geom_sf(fill = "#E2E5E6", color = "#787E7F", linewidth = 0.2) +
     geom_label(
       data = ann_df |> dplyr::filter(life_stage == stage), aes(label = label, vjust = vjust),
       x = -Inf, y = Inf, hjust = -0.02, size = 3,
@@ -580,17 +603,47 @@ plot_scenario_stage <- function(stage) {
 
 p1 <- plot_scenario_stage("Juvenile")
 tag_facet(p1, fontface = 1, col = "gray20", size = 3, x = Inf, hjust = 1.2)
-ggsave(paste0(home, "/figures/counterfact_juvenile.pdf"), width = 14, height = 18, units = "cm")
+ggsave(paste0(home, "/figures/counterfact_juvenile.pdf"), width = 17, height = 21, units = "cm")
 
-plot_scenario_stage("Adult")
+p1 <- plot_scenario_stage("Adult")
 tag_facet(p1, fontface = 1, col = "gray20", size = 3, x = Inf, hjust = 1.2)
-ggsave(paste0(home, "/figures/counterfact_adult.pdf"), width = 14, height = 18, units = "cm")
+ggsave(paste0(home, "/figures/counterfact_adult.pdf"), width = 17, height = 21, units = "cm")
 
 # (p1 + p2) +
 #   plot_annotation(tag_levels = "A") +
 #   plot_layout(axes = "collect", guides = "collect") &
 #   theme(legend.position = "bottom")
 # ggsave(paste0(home, "/figures/test_adult.pdf"), width = 25, height = 18, units = "cm")
+```
+
+## Sensitivity of occupancy change to the cumulative-biomass cutoff
+
+Net change in occupied area (%, point estimates) when the occupancy threshold is the density holding 80, 90 (used in the main figures) or 95% of the total biomass in the median-state map.
+
+```{r}
+cutoff_sens <- map(c(0.8, 0.9, 0.95), \(prop) {
+  thresh_prop <- scenario_pred |>
+    filter(scenario == "joint", level == "median") |>
+    summarise(thresh = cumbio_thresh(est, prop), .by = group2)
+
+  scenario_pred |>
+    filter(level != "median", scenario %in% names(scenario_labels)) |>
+    left_join(thresh_prop, by = "group2") |>
+    summarise(n_occ = sum(est >= thresh), .by = c(group2, scenario, level)) |>
+    left_join(transition_spec, by = "scenario") |>
+    summarise(
+      n_from = n_occ[level == from],
+      n_to = n_occ[level == to],
+      .by = c(group2, scenario)
+    ) |>
+    mutate(net = round(100 * (n_to - n_from) / n_from), cutoff = paste0(prop * 100, "%"))
+}) |>
+  list_rbind() |>
+  select(group2, scenario, cutoff, net) |>
+  pivot_wider(names_from = cutoff, values_from = net) |>
+  arrange(group2, scenario)
+
+knitr::kable(cutoff_sens)
 ```
 
 ## Plot simulated occupancy transitions
@@ -616,8 +669,8 @@ occupancy_sims <- read_csv(paste0(home, "/output/occupancy_sims_02_sdms.csv")) |
   filter(metric %in% c("Net", "Turnover")) |>
   filter(value < 375)
 
-# Boxplot uses the full 500-draw sample; the overlaid jitter is a 50-point
-# subsample per group/scenario/metric
+# Boxplot uses the full 500-draw sample; the overlaid jitter is a 50-point subsample per group/scenario/metric. Seeds keep the subsample and the jitter the same between renders
+set.seed(99)
 occupancy_sims_sub <- occupancy_sims |>
   filter(metric %in% c("Net", "Turnover")) |>
   slice_sample(n = 50, by = c(group2, scenario, metric)) |>
@@ -640,7 +693,7 @@ p1 <- occupancy_sims |>
   ) +
   geom_jitter(
     data = occupancy_sims_sub,
-    position = position_jitterdodge(dodge.width = 0.5, jitter.width = 0.4, jitter.height = 0),
+    position = position_jitterdodge(dodge.width = 0.5, jitter.width = 0.4, jitter.height = 0, seed = 99),
     stroke = 1, alpha = 0.2, size = 0.1
   ) +
   geom_vline(
@@ -728,4 +781,98 @@ coefs |>
   theme(legend.position = "bottom")
 
 ggsave(paste0(home, "/figures/coef_caterpillar.pdf"), width = 18, height = 11, units = "cm")
+```
+
+## Table of parameter estimates
+
+```{r}
+#| warning: false
+#| message: false
+
+# All parameters of the final models (with the biomass index SVC), printed as LaTeX to paste into the supporting information. Year-specific intercepts are not included
+table_labels <- c(
+  temp_sc = "Temperature",
+  temp_sq = "Temperature$^2$",
+  "oxy_sc-slope" = "Oxygen slope",
+  "oxy_sc-breakpt" = "Oxygen breakpoint",
+  oxy_breakpt_ml = "Oxygen breakpoint (ml L$^{-1}$)",
+  sal_sc = "Salinity",
+  depth_sc = "Depth",
+  depth_sq = "Depth$^2$",
+  "sd__(Intercept)" = "$\\sigma_\\alpha$ (month)",
+  sigma_O = "$\\sigma_\\omega$ (spatial)",
+  sigma_E = "$\\sigma_\\epsilon$ (spatiotemporal)",
+  sigma_Z = "$\\sigma_\\zeta$ (biomass index SVC)",
+  range = "Range (km)",
+  phi = "Dispersion ($\\phi$)",
+  tweedie_p = "Tweedie power ($p$)"
+)
+
+# Oxygen was scaled with the mean and SD of the prediction grid, which is the same for all groups in grid_preds
+oxy_scaling <- grid_preds |>
+  filter(group == "cod_adult") |>
+  summarise(oxy_mean = mean(oxy), oxy_sd = sd(oxy))
+
+all_coefs <- read_csv(paste0(home, "/output/coefs_02_sdms.csv"))
+
+breakpt_ml <- all_coefs |>
+  filter(term == "oxy_sc-breakpt") |>
+  mutate(
+    term = "oxy_breakpt_ml",
+    across(c(estimate, conf.low, conf.high), \(x) x * oxy_scaling$oxy_sd + oxy_scaling$oxy_mean)
+  )
+
+# Format a number for LaTeX with a proper minus sign, and without "-0.00"
+fmt_num <- function(x, digits) {
+  out <- sprintf(paste0("%.", digits, "f"), x)
+  out <- if_else(as.numeric(out) == 0, sprintf(paste0("%.", digits, "f"), 0), out)
+  str_replace(out, "^-", "$-$")
+}
+
+coef_table <- bind_rows(all_coefs, breakpt_ml) |>
+  filter(term %in% names(table_labels)) |>
+  mutate(
+    digits = if_else(term == "range", 1, 2),
+    value = paste0(fmt_num(estimate, digits), " [", fmt_num(conf.low, digits), ", ", fmt_num(conf.high, digits), "]")
+  ) |>
+  separate(group, c("species", "life_stage"), sep = "_", remove = FALSE) |>
+  mutate(group2 = factor(paste(str_to_title(species), str_to_title(life_stage)), levels = order)) |>
+  select(term, group2, value) |>
+  arrange(group2) |>
+  pivot_wider(names_from = group2, values_from = value) |>
+  arrange(match(term, names(table_labels)))
+
+table_rows <- paste0(
+  "    ", table_labels[coef_table$term], " & ",
+  apply(select(coef_table, -term), 1, paste, collapse = " & "), " \\\\"
+)
+names(table_rows) <- coef_table$term
+
+section_row <- function(x) paste0("    \\multicolumn{7}{l}{\\textit{", x, "}} \\\\")
+
+cat(
+  "\\begin{landscape}",
+  "\\begin{table}[htp]",
+  "  \\centering",
+  "  \\footnotesize",
+  "  \\caption{Parameter estimates [95\\% confidence intervals] of the final models, with the biomass index as a spatially varying coefficient (Eq.~\\ref{eq:sdm}). Temperature, oxygen, salinity and depth are scaled to a mean of 0 and a standard deviation of 1 using the prediction grid, so the fixed effects and the oxygen breakpoint are on the scaled scale; the oxygen breakpoint is also shown in ml L$^{-1}$. The interval of the oxygen breakpoint is a profile likelihood interval, and the intervals of the other parameters do not include uncertainty in the breakpoint. The range is the distance at which the spatial correlation is approximately 0.13. Year-specific intercepts are not shown.}",
+  "  \\label{tab:coefs}",
+  "  \\begin{tabular}{l l l l l l l}",
+  "    \\toprule",
+  paste0("    \\textbf{Parameter} & ", paste0("\\textbf{", names(coef_table)[-1], "}", collapse = " & "), " \\\\"),
+  "    \\midrule",
+  section_row("Fixed effects"),
+  table_rows[c("temp_sc", "temp_sq", "oxy_sc-slope", "oxy_sc-breakpt", "oxy_breakpt_ml", "sal_sc", "depth_sc", "depth_sq")],
+  "    \\midrule",
+  section_row("Random effects"),
+  table_rows[c("sd__(Intercept)", "sigma_O", "sigma_E", "sigma_Z", "range")],
+  "    \\midrule",
+  section_row("Observation model"),
+  table_rows[c("phi", "tweedie_p")],
+  "    \\bottomrule",
+  "  \\end{tabular}",
+  "\\end{table}",
+  "\\end{landscape}",
+  sep = "\n"
+)
 ```

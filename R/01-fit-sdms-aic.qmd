@@ -37,8 +37,9 @@ library(viridis)
 library(RColorBrewer)
 library(sdmTMB)
 
+
 # Source code for map plots
-devtools::source_url("https://raw.githubusercontent.com/maxlindmark/spatial-metabolic-index/main/R/functions/map-plot.R")
+source(here::here("R/functions/map-plot.R"))
 options(ggplot2.continuous.colour = "viridis")
 
 # Set path
@@ -183,18 +184,14 @@ ggsave(paste0(home, "/figures/supp/mi_density.pdf"), width = 13, height = 16, un
 #| warning: false
 
 # One candidate model per row
-breakpt_priors <- sdmTMBpriors(
-  threshold_breakpt_slope = normal(0, 1),
-  threshold_breakpt_cut = normal(0, 1)
-)
 
 model_specs <- list(
   m0 = list(rhs = "temp_sc + oxy_sc", priors = sdmTMBpriors()),
   m1 = list(rhs = "temp_sc + temp_sq + oxy_sc", priors = sdmTMBpriors()),
   m2 = list(rhs = "temp_sc * oxy_sc", priors = sdmTMBpriors()),
-  m3 = list(rhs = "temp_sc + temp_sq + breakpt(oxy_sc)", priors = breakpt_priors),
+  m3 = list(rhs = "temp_sc + temp_sq + breakpt(oxy_sc)", priors = sdmTMBpriors()),
   m4 = list(rhs = "phi_sc", priors = sdmTMBpriors()),
-  m5 = list(rhs = "breakpt(phi_sc)", priors = breakpt_priors)
+  m5 = list(rhs = "breakpt(phi_sc)", priors = sdmTMBpriors())
 )
 
 fit_one <- function(rhs, priors, dd, mesh, spatial_varying = NULL) {
@@ -202,6 +199,19 @@ fit_one <- function(rhs, priors, dd, mesh, spatial_varying = NULL) {
     "density ~ 0 + year_f + (1|month_f)",
     " + sal_sc + depth_sc + depth_sq + ", rhs
   ))
+  # The likelihood is not smooth in the breakpoint, so estimating it directly can stop at the wrong breakpoint while reporting convergence. See here: https://sdmtmb.github.io/sdmTMB/articles/threshold-models.html. Instead, estimate it by profile likelihood. This returns a profile object, whose AIC counts the breakpoint as a parameter, and the model fit with the breakpoint fixed at its best value is in $fit
+  if (str_detect(rhs, "breakpt\\(")) {
+    return(profile_breakpt(form,
+      data = dd,
+      mesh = mesh,
+      family = tweedie(),
+      spatiotemporal = "iid",
+      spatial = "on",
+      spatial_varying = spatial_varying,
+      time = "year",
+      priors = priors
+    ))
+  }
   fit <- sdmTMB(form,
     data = dd,
     mesh = mesh,
@@ -228,7 +238,8 @@ for (i in unique(d$group)) {
     fit_one(spec$rhs, spec$priors, dd, mesh)
   })
 
-  san_i <- purrr::map(fits, sdmTMB::sanity, silent = TRUE)
+  # For breakpoint models, check the final fit of the profile
+  san_i <- purrr::map(fits, \(f) sdmTMB::sanity(if (inherits(f, "breakpt_profile")) f$fit else f, silent = TRUE))
 
   # Save AIC
   aic_tbl <- tibble::tibble(

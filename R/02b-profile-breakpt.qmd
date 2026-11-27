@@ -1,0 +1,250 @@
+---
+title: "Compare models with directly estimated and profiled oxygen breakpoints"
+author: "Max Lindmark"
+date: today
+date-format: iso
+toc: true
+format:
+  html:
+    page-layout: full
+    embed-resources: true
+knitr:
+  opts_chunk:
+    fig.align: center
+    out-width: 100%
+editor: source
+---
+
+## Intro
+
+All selected models include a breakpoint (hockey-stick) effect of oxygen, `breakpt(oxy_sc)`. In the old fits (sdmTMB 1.1.0.9005), the breakpoint was estimated directly with `sdmTMB()`, together with all other parameters. Because the likelihood has a kink in the breakpoint at every observation, the optimizer can stop at the wrong breakpoint while reporting convergence, and the standard error of the breakpoint is not reliable. The new fits (sdmTMB 1.2.0.9008, branch `profile-breakpt`) estimate the breakpoint with `profile_breakpt()`, which fits the model over a grid of fixed breakpoints, picks the breakpoint with the lowest negative log likelihood (NLL), gives a profile likelihood confidence interval, and refits the model with the breakpoint fixed at its best value.
+
+This script compares the outputs of the final models (with the biomass index as a spatially varying coefficient) between the old fits (saved in `output/old-direct-breakpt/` before re-running 01 and 02) and the new fits (in `output/`). It does not fit any models.
+
+## Load packages
+
+```{r load libraries}
+#| message: false
+#| warning: false
+
+library(tidyverse)
+library(tidylog)
+library(here)
+
+# Source code for map plots
+source(here::here("R/functions/map-plot.R"))
+
+# Set path
+home <- here::here()
+old_dir <- paste0(home, "/output/old-direct-breakpt")
+```
+
+## Read outputs
+
+```{r}
+#| message: false
+#| warning: false
+
+read_both <- function(file) {
+  bind_rows(
+    read_csv(paste0(old_dir, "/", file)) |> mutate(fit = "old (direct)"),
+    read_csv(paste0(home, "/output/", file)) |> mutate(fit = "new (profile)")
+  ) |>
+    mutate(fit = factor(fit, levels = c("old (direct)", "new (profile)")))
+}
+
+coefs <- read_both("coefs_02_sdms.csv")
+conds <- read_both("conditional_02_sdms.csv")
+index <- read_both("index_02_sdms.csv")
+aic <- read_both("data_aic_01.csv")
+occupancy_sims <- read_both("occupancy_sims_02_sdms.csv")
+
+profiles <- read_csv(paste0(home, "/output/breakpt_profiles_02_sdms.csv"))
+breakpt_estimates <- read_csv(paste0(home, "/output/breakpt_estimates_02_sdms.csv"))
+
+# For converting breakpoints from the scaled to the original oxygen scale (ml/L), as in 03
+pred_grid <- bind_rows(
+  read_csv(paste0(home, "/data/clean/pred_grid_(1_2).csv")),
+  read_csv(paste0(home, "/data/clean/pred_grid_(2_2).csv"))
+)
+
+oxy_mean <- mean(pred_grid$oxy)
+oxy_sd <- sd(pred_grid$oxy)
+
+group_order <- c("cod_adult", "cod_juvenile", "flounder_adult", "flounder_juvenile", "plaice_adult", "plaice_juvenile")
+```
+
+## Model selection
+
+ΔAIC within each group. For the new fits, the AIC of breakpoint models counts the breakpoint as a parameter (as in the old fits).
+
+```{r}
+aic |>
+  mutate(delta_aic = AIC - min(AIC), .by = c(group, fit)) |>
+  select(group, model, fit, delta_aic) |>
+  mutate(delta_aic = round(delta_aic, 1)) |>
+  pivot_wider(names_from = model, values_from = delta_aic) |>
+  arrange(match(group, group_order), fit) |>
+  as.data.frame()
+```
+
+## Breakpoints
+
+The old interval is the Wald interval from the (unreliable) standard error, and the new interval is the 95% profile likelihood interval.
+
+```{r}
+coefs |>
+  filter(term %in% c("oxy_sc-breakpt", "oxy_sc-slope")) |>
+  select(group, fit, term, estimate, conf.low, conf.high) |>
+  pivot_wider(names_from = term, values_from = c(estimate, conf.low, conf.high)) |>
+  transmute(
+    group, fit,
+    breakpt = `estimate_oxy_sc-breakpt`,
+    breakpt_ml = breakpt * oxy_sd + oxy_mean,
+    lwr_ml = `conf.low_oxy_sc-breakpt` * oxy_sd + oxy_mean,
+    upr_ml = `conf.high_oxy_sc-breakpt` * oxy_sd + oxy_mean,
+    slope = `estimate_oxy_sc-slope`,
+    slope_lwr = `conf.low_oxy_sc-slope`,
+    slope_upr = `conf.high_oxy_sc-slope`
+  ) |>
+  arrange(match(group, group_order), fit) |>
+  mutate(across(where(is.double), ~ round(.x, 2))) |>
+  as.data.frame()
+```
+
+Checks of the profiles (see `?sdmTMB::profile_breakpt`): `open_interval` (the interval reaches the end of the grid), `few_below` (few observations below the breakpoint), `near_edge` (the best breakpoint is at the edge of the grid), `pieces` (> 1 if the interval is not continuous), `refine_complete` and `max_grad_near` (largest gradient among fits near the best). `m_base` is the model without the SVC, used to calculate the biomass index, and `m` is the final model.
+
+```{r}
+breakpt_estimates |>
+  select(group, model, cut, lwr, upr, n_below, n_above, pieces, open_interval, few_below, near_edge, refine_complete, max_grad_near, n_fits, n_failed) |>
+  arrange(match(group, group_order), desc(model)) |>
+  mutate(across(where(is.double), ~ round(.x, 3))) |>
+  as.data.frame()
+```
+
+## Profile likelihoods
+
+NLL above its minimum for the final models. The shaded band is the 95% profile interval, the solid line the profiled breakpoint, the dashed red line the old (directly estimated) breakpoint, and the horizontal dashed line the 95% cutoff. Tick marks show the breakpoints the profile evaluated. The old fit used a slightly different biomass index (estimated from the old base model), so the old breakpoint is shown on the new profile only as a reference.
+
+```{r}
+#| fig-height: 9
+
+crit <- qchisq(0.95, 1) / 2
+
+cuts_plot <- breakpt_estimates |>
+  filter(model == "m") |>
+  select(group, cut, lwr, upr) |>
+  left_join(
+    coefs |>
+      filter(fit == "old (direct)", term == "oxy_sc-breakpt") |>
+      select(group, cut_old = estimate),
+    by = "group"
+  ) |>
+  mutate(across(c(cut, lwr, upr, cut_old), ~ .x * oxy_sd + oxy_mean))
+
+profiles |>
+  filter(model == "m", !is.na(dnll)) |>
+  mutate(cut_ml = cut * oxy_sd + oxy_mean) |>
+  ggplot(aes(cut_ml, dnll)) +
+  geom_rect(data = cuts_plot, aes(xmin = lwr, xmax = upr, ymin = -Inf, ymax = Inf), inherit.aes = FALSE, fill = "#1b9e6e", alpha = 0.15) +
+  geom_hline(yintercept = crit, linetype = 2, color = "grey40") +
+  geom_line(color = "#1b9e6e", linewidth = 0.8) +
+  geom_rug(sides = "b", linewidth = 0.2, color = "grey40") +
+  geom_vline(data = cuts_plot, aes(xintercept = cut), color = "#1b9e6e") +
+  geom_vline(data = cuts_plot, aes(xintercept = cut_old), color = "tomato3", linetype = 2) +
+  coord_cartesian(ylim = c(0, 10)) +
+  facet_wrap(~ factor(group, levels = group_order), ncol = 2) +
+  labs(x = "Oxygen breakpoint (ml/L)", y = "NLL above the minimum")
+```
+
+## Conditional effect of oxygen
+
+Predicted log biomass density from the fixed effects of the final models, with temperature at the value in the prediction data (02) closest to the mean of the prediction grid, salinity and depth at their mean, and the biomass index at 0. Ribbons are 95% confidence intervals; for the new fits, they do not include uncertainty in the breakpoint. Because the effects are additive on the log scale, the shape of the oxygen effect is the same at all temperatures. The rug shows the oxygen concentrations in the data.
+
+```{r}
+#| fig-height: 9
+#| message: false
+
+d <- read_csv(paste0(home, "/data/clean/catch_clean.csv")) |>
+  filter(group %in% group_order) |>
+  distinct(group, oxy)
+
+conds_oxy <- conds |>
+  filter(abs(temp_sc) == min(abs(temp_sc)), .by = c(group, fit))
+
+conds_oxy |>
+  filter(oxy >= 0) |>
+  ggplot(aes(oxy, est, color = fit, fill = fit)) +
+  geom_ribbon(aes(ymin = est - 1.96 * est_se, ymax = est + 1.96 * est_se), alpha = 0.2, color = NA) +
+  geom_line() +
+  geom_vline(data = cuts_plot, aes(xintercept = cut), color = "#377EB8", linetype = 2, linewidth = 0.4) +
+  geom_vline(data = cuts_plot, aes(xintercept = cut_old), color = "#E41A1C", linetype = 2, linewidth = 0.4) +
+  geom_rug(data = d, aes(oxy), inherit.aes = FALSE, alpha = 0.05, linewidth = 0.2) +
+  facet_wrap(~ factor(group, levels = group_order), scales = "free_y", ncol = 2) +
+  coord_cartesian(xlim = c(0, 10)) +
+  scale_color_brewer(palette = "Set1") +
+  scale_fill_brewer(palette = "Set1") +
+  labs(x = "Oxygen (ml/L)", y = expression(paste("Log biomass density (kg/km"^2, ")")), color = "Fit", fill = "Fit") +
+  theme(legend.position = "bottom")
+```
+
+## Coefficients
+
+```{r}
+#| fig-height: 10
+
+coefs |>
+  mutate(term = fct_inorder(term), group = factor(group, levels = rev(group_order))) |>
+  ggplot(aes(estimate, group, color = fit)) +
+  geom_pointrange(aes(xmin = conf.low, xmax = conf.high), position = position_dodge(width = 0.5), size = 0.2) +
+  facet_wrap(~term, scales = "free_x", ncol = 3) +
+  scale_color_brewer(palette = "Set1") +
+  labs(x = "Estimate", y = NULL, color = "Fit") +
+  theme(legend.position = "bottom")
+```
+
+```{r}
+coefs |>
+  select(group, term, fit, estimate) |>
+  pivot_wider(names_from = fit, values_from = estimate) |>
+  mutate(diff = `new (profile)` - `old (direct)`) |>
+  arrange(match(group, group_order)) |>
+  mutate(across(where(is.double), ~ round(.x, 3))) |>
+  as.data.frame()
+```
+
+## Biomass index
+
+Biomass index (quarter 4) from the final models.
+
+```{r}
+#| fig-height: 8
+
+index |>
+  ggplot(aes(year, est / 1e6, color = fit, fill = fit)) +
+  geom_ribbon(aes(ymin = lwr / 1e6, ymax = upr / 1e6), alpha = 0.2, color = NA) +
+  geom_line() +
+  facet_wrap(~ factor(group, levels = group_order), scales = "free_y", ncol = 2) +
+  scale_color_brewer(palette = "Set1") +
+  scale_fill_brewer(palette = "Set1") +
+  labs(x = "Year", y = "Biomass index (1000 tonnes)", color = "Fit", fill = "Fit") +
+  theme(legend.position = "bottom")
+```
+
+## Change in the area occupied
+
+Median [2.5%, 97.5%] net change in the area occupied across the 500 simulation draws, and the percentage of draws with a negative net change, under the environmental and biomass index counterfactual scenarios (see 02 and 03).
+
+```{r}
+occupancy_sims |>
+  summarise(
+    net_median = median(net),
+    net_lwr = quantile(net, 0.025),
+    net_upr = quantile(net, 0.975),
+    pct_negative = 100 * mean(net < 0),
+    .by = c(group, scenario, fit)
+  ) |>
+  arrange(scenario, match(group, group_order), fit) |>
+  mutate(across(where(is.double), ~ round(.x, 1))) |>
+  as.data.frame()
+```
