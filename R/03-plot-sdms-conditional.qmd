@@ -736,6 +736,8 @@ term_labels <- c(
   temp_sq = "Temperature²",
   "oxy_sc-slope" = "Oxygen (slope)",
   "oxy_sc-breakpt" = "Oxygen (breakpoint)",
+  oxy_sc = "Oxygen (linear)",
+  "temp_sc:oxy_sc" = "Temperature × oxygen",
   sigma_O = "Spatial SD (σO)",
   sigma_E = "Spatiotemporal SD (σE)",
   sigma_Z = "SVC SD (σZ)"
@@ -754,6 +756,8 @@ term_exprs <- c(
   "Temperature²" = "Temperature^2",
   "Oxygen (slope)" = '"Oxygen (slope)"',
   "Oxygen (breakpoint)" = '"Oxygen (breakpoint)"',
+  "Oxygen (linear)" = '"Oxygen (linear)"',
+  "Temperature × oxygen" = 'Temperature %*% oxygen',
   "Spatial SD (σO)" = '"Spatial SD ("*sigma[O]*")"',
   "Spatiotemporal SD (σE)" = '"Spatiotemporal SD ("*sigma[E]*")"',
   "SVC SD (σZ)" = '"SVC SD ("*sigma[Z]*")"'
@@ -796,6 +800,8 @@ table_labels <- c(
   "oxy_sc-slope" = "Oxygen slope",
   "oxy_sc-breakpt" = "Oxygen breakpoint",
   oxy_breakpt_ml = "Oxygen breakpoint (ml L$^{-1}$)",
+  oxy_sc = "Oxygen (linear)",
+  "temp_sc:oxy_sc" = "Temperature $\\times$ oxygen",
   sal_sc = "Salinity",
   depth_sc = "Depth",
   depth_sq = "Depth$^2$",
@@ -839,7 +845,8 @@ coef_table <- bind_rows(all_coefs, breakpt_ml) |>
   mutate(group2 = factor(paste(str_to_title(species), str_to_title(life_stage)), levels = order)) |>
   select(term, group2, value) |>
   arrange(group2) |>
-  pivot_wider(names_from = group2, values_from = value) |>
+  # Terms that are not in a group's model (e.g. the breakpoint in models without one) are left empty
+  pivot_wider(names_from = group2, values_from = value, values_fill = "") |>
   arrange(match(term, names(table_labels)))
 
 table_rows <- paste0(
@@ -862,7 +869,8 @@ cat(
   paste0("    \\textbf{Parameter} & ", paste0("\\textbf{", names(coef_table)[-1], "}", collapse = " & "), " \\\\"),
   "    \\midrule",
   section_row("Fixed effects"),
-  table_rows[c("temp_sc", "temp_sq", "oxy_sc-slope", "oxy_sc-breakpt", "oxy_breakpt_ml", "sal_sc", "depth_sc", "depth_sq")],
+  # Only rows for terms that are in at least one of the selected models
+  table_rows[intersect(c("temp_sc", "temp_sq", "oxy_sc-slope", "oxy_sc-breakpt", "oxy_breakpt_ml", "oxy_sc", "temp_sc:oxy_sc", "sal_sc", "depth_sc", "depth_sq"), names(table_rows))],
   "    \\midrule",
   section_row("Random effects"),
   table_rows[c("sd__(Intercept)", "sigma_O", "sigma_E", "sigma_Z", "range")],

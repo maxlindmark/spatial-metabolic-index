@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Max Lindmark">
-<meta name="dcterms.date" content="2026-11-24">
+<meta name="dcterms.date" content="2026-12-03">
 
 <title>Fit models to biomass density and extract AIC</title>
 <style>
@@ -3097,7 +3097,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-11-24</p>
+      <p class="date">2026-12-03</p>
     </div>
   </div>
   
@@ -3272,79 +3272,81 @@ vertical-align: -.125em;
 <span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">m2 =</span> <span class="fu">list</span>(<span class="at">rhs =</span> <span class="st">&quot;temp_sc * oxy_sc&quot;</span>, <span class="at">priors =</span> <span class="fu">sdmTMBpriors</span>()),</span>
 <span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">m3 =</span> <span class="fu">list</span>(<span class="at">rhs =</span> <span class="st">&quot;temp_sc + temp_sq + breakpt(oxy_sc)&quot;</span>, <span class="at">priors =</span> <span class="fu">sdmTMBpriors</span>()),</span>
 <span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">m4 =</span> <span class="fu">list</span>(<span class="at">rhs =</span> <span class="st">&quot;phi_sc&quot;</span>, <span class="at">priors =</span> <span class="fu">sdmTMBpriors</span>()),</span>
-<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">m5 =</span> <span class="fu">list</span>(<span class="at">rhs =</span> <span class="st">&quot;breakpt(phi_sc)&quot;</span>, <span class="at">priors =</span> <span class="fu">sdmTMBpriors</span>())</span>
-<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>fit_one <span class="ot">&lt;-</span> <span class="cf">function</span>(rhs, priors, dd, mesh, <span class="at">spatial_varying =</span> <span class="cn">NULL</span>) {</span>
-<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>  form <span class="ot">&lt;-</span> <span class="fu">as.formula</span>(<span class="fu">paste0</span>(</span>
-<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;density ~ 0 + year_f + (1|month_f)&quot;</span>,</span>
-<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot; + sal_sc + depth_sc + depth_sq + &quot;</span>, rhs</span>
-<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>  ))</span>
-<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>  <span class="co"># The likelihood is not smooth in the breakpoint, so estimating it directly can stop at the wrong breakpoint while reporting convergence. Instead, estimate it by profile likelihood. This returns a profile object, whose AIC counts the breakpoint as a parameter, and the model fit with the breakpoint fixed at its best value is in $fit</span></span>
-<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">str_detect</span>(rhs, <span class="st">&quot;breakpt</span><span class="sc">\\</span><span class="st">(&quot;</span>)) {</span>
-<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>    <span class="fu">return</span>(<span class="fu">profile_breakpt</span>(form,</span>
-<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>      <span class="at">data =</span> dd,</span>
-<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>      <span class="at">mesh =</span> mesh,</span>
-<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>      <span class="at">family =</span> <span class="fu">tweedie</span>(),</span>
-<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>      <span class="at">spatiotemporal =</span> <span class="st">&quot;iid&quot;</span>,</span>
-<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>      <span class="at">spatial =</span> <span class="st">&quot;on&quot;</span>,</span>
-<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a>      <span class="at">spatial_varying =</span> spatial_varying,</span>
-<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a>      <span class="at">time =</span> <span class="st">&quot;year&quot;</span>,</span>
-<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a>      <span class="at">priors =</span> priors</span>
-<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>    ))</span>
-<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a>  fit <span class="ot">&lt;-</span> <span class="fu">sdmTMB</span>(form,</span>
-<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a>    <span class="at">data =</span> dd,</span>
-<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a>    <span class="at">mesh =</span> mesh,</span>
-<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a>    <span class="at">family =</span> <span class="fu">tweedie</span>(),</span>
-<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a>    <span class="at">spatiotemporal =</span> <span class="st">&quot;iid&quot;</span>,</span>
-<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a>    <span class="at">spatial =</span> <span class="st">&quot;on&quot;</span>,</span>
-<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a>    <span class="at">spatial_varying =</span> spatial_varying,</span>
-<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a>    <span class="at">time =</span> <span class="st">&quot;year&quot;</span>,</span>
-<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a>    <span class="at">priors =</span> priors</span>
-<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb7-40"><a href="#cb7-40" aria-hidden="true" tabindex="-1"></a>  <span class="fu">run_extra_optimization</span>(fit)</span>
-<span id="cb7-41"><a href="#cb7-41" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb7-42"><a href="#cb7-42" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-43"><a href="#cb7-43" aria-hidden="true" tabindex="-1"></a>data_list_aic <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
-<span id="cb7-44"><a href="#cb7-44" aria-hidden="true" tabindex="-1"></a>san_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
-<span id="cb7-45"><a href="#cb7-45" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-46"><a href="#cb7-46" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="fu">unique</span>(d<span class="sc">$</span>group)) {</span>
-<span id="cb7-47"><a href="#cb7-47" aria-hidden="true" tabindex="-1"></a>  dd <span class="ot">&lt;-</span> d <span class="sc">|&gt;</span> <span class="fu">filter</span>(group <span class="sc">==</span> i)</span>
-<span id="cb7-48"><a href="#cb7-48" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-49"><a href="#cb7-49" aria-hidden="true" tabindex="-1"></a>  mesh <span class="ot">&lt;-</span> <span class="fu">make_mesh</span>(dd, <span class="at">xy_cols =</span> <span class="fu">c</span>(<span class="st">&quot;X&quot;</span>, <span class="st">&quot;Y&quot;</span>), <span class="at">cutoff =</span> <span class="dv">15</span>)</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">m5 =</span> <span class="fu">list</span>(<span class="at">rhs =</span> <span class="st">&quot;breakpt(phi_sc)&quot;</span>, <span class="at">priors =</span> <span class="fu">sdmTMBpriors</span>()),</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Quadratic temperature effect and an interaction between temperature and oxygen, so that the temperature at which warming becomes harmful can depend on oxygen</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">m6 =</span> <span class="fu">list</span>(<span class="at">rhs =</span> <span class="st">&quot;temp_sc + temp_sq + oxy_sc + temp_sc:oxy_sc&quot;</span>, <span class="at">priors =</span> <span class="fu">sdmTMBpriors</span>())</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>fit_one <span class="ot">&lt;-</span> <span class="cf">function</span>(rhs, priors, dd, mesh, <span class="at">spatial_varying =</span> <span class="cn">NULL</span>) {</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>  form <span class="ot">&lt;-</span> <span class="fu">as.formula</span>(<span class="fu">paste0</span>(</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;density ~ 0 + year_f + (1|month_f)&quot;</span>,</span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot; + sal_sc + depth_sc + depth_sq + &quot;</span>, rhs</span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>  ))</span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>  <span class="co"># The likelihood is not smooth in the breakpoint, so estimating it directly can stop at the wrong breakpoint while reporting convergence. See here: https://sdmtmb.github.io/sdmTMB/articles/threshold-models.html. Instead, estimate it by profile likelihood. This returns a profile object, whose AIC counts the breakpoint as a parameter, and the model fit with the breakpoint fixed at its best value is in $fit</span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">str_detect</span>(rhs, <span class="st">&quot;breakpt</span><span class="sc">\\</span><span class="st">(&quot;</span>)) {</span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>    <span class="fu">return</span>(<span class="fu">profile_breakpt</span>(form,</span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>      <span class="at">data =</span> dd,</span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>      <span class="at">mesh =</span> mesh,</span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>      <span class="at">family =</span> <span class="fu">tweedie</span>(),</span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a>      <span class="at">spatiotemporal =</span> <span class="st">&quot;iid&quot;</span>,</span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a>      <span class="at">spatial =</span> <span class="st">&quot;on&quot;</span>,</span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a>      <span class="at">spatial_varying =</span> spatial_varying,</span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>      <span class="at">time =</span> <span class="st">&quot;year&quot;</span>,</span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a>      <span class="at">priors =</span> priors</span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a>    ))</span>
+<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a>  fit <span class="ot">&lt;-</span> <span class="fu">sdmTMB</span>(form,</span>
+<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a>    <span class="at">data =</span> dd,</span>
+<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a>    <span class="at">mesh =</span> mesh,</span>
+<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a>    <span class="at">family =</span> <span class="fu">tweedie</span>(),</span>
+<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a>    <span class="at">spatiotemporal =</span> <span class="st">&quot;iid&quot;</span>,</span>
+<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a>    <span class="at">spatial =</span> <span class="st">&quot;on&quot;</span>,</span>
+<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a>    <span class="at">spatial_varying =</span> spatial_varying,</span>
+<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a>    <span class="at">time =</span> <span class="st">&quot;year&quot;</span>,</span>
+<span id="cb7-40"><a href="#cb7-40" aria-hidden="true" tabindex="-1"></a>    <span class="at">priors =</span> priors</span>
+<span id="cb7-41"><a href="#cb7-41" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb7-42"><a href="#cb7-42" aria-hidden="true" tabindex="-1"></a>  <span class="fu">run_extra_optimization</span>(fit)</span>
+<span id="cb7-43"><a href="#cb7-43" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb7-44"><a href="#cb7-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-45"><a href="#cb7-45" aria-hidden="true" tabindex="-1"></a>data_list_aic <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
+<span id="cb7-46"><a href="#cb7-46" aria-hidden="true" tabindex="-1"></a>san_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
+<span id="cb7-47"><a href="#cb7-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-48"><a href="#cb7-48" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="fu">unique</span>(d<span class="sc">$</span>group)) {</span>
+<span id="cb7-49"><a href="#cb7-49" aria-hidden="true" tabindex="-1"></a>  dd <span class="ot">&lt;-</span> d <span class="sc">|&gt;</span> <span class="fu">filter</span>(group <span class="sc">==</span> i)</span>
 <span id="cb7-50"><a href="#cb7-50" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-51"><a href="#cb7-51" aria-hidden="true" tabindex="-1"></a>  fits <span class="ot">&lt;-</span> purrr<span class="sc">::</span><span class="fu">imap</span>(model_specs, <span class="cf">function</span>(spec, model_name) {</span>
-<span id="cb7-52"><a href="#cb7-52" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="fu">paste</span>(i, model_name))</span>
-<span id="cb7-53"><a href="#cb7-53" aria-hidden="true" tabindex="-1"></a>    <span class="fu">fit_one</span>(spec<span class="sc">$</span>rhs, spec<span class="sc">$</span>priors, dd, mesh)</span>
-<span id="cb7-54"><a href="#cb7-54" aria-hidden="true" tabindex="-1"></a>  })</span>
-<span id="cb7-55"><a href="#cb7-55" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-56"><a href="#cb7-56" aria-hidden="true" tabindex="-1"></a>  <span class="co"># For breakpoint models, check the final fit of the profile</span></span>
-<span id="cb7-57"><a href="#cb7-57" aria-hidden="true" tabindex="-1"></a>  san_i <span class="ot">&lt;-</span> purrr<span class="sc">::</span><span class="fu">map</span>(fits, \(f) sdmTMB<span class="sc">::</span><span class="fu">sanity</span>(<span class="cf">if</span> (<span class="fu">inherits</span>(f, <span class="st">&quot;breakpt_profile&quot;</span>)) f<span class="sc">$</span>fit <span class="cf">else</span> f, <span class="at">silent =</span> <span class="cn">TRUE</span>))</span>
-<span id="cb7-58"><a href="#cb7-58" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-59"><a href="#cb7-59" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Save AIC</span></span>
-<span id="cb7-60"><a href="#cb7-60" aria-hidden="true" tabindex="-1"></a>  aic_tbl <span class="ot">&lt;-</span> tibble<span class="sc">::</span><span class="fu">tibble</span>(</span>
-<span id="cb7-61"><a href="#cb7-61" aria-hidden="true" tabindex="-1"></a>    <span class="at">model =</span> <span class="fu">names</span>(fits),</span>
-<span id="cb7-62"><a href="#cb7-62" aria-hidden="true" tabindex="-1"></a>    <span class="at">AIC =</span> purrr<span class="sc">::</span><span class="fu">map_dbl</span>(fits, AIC)</span>
-<span id="cb7-63"><a href="#cb7-63" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
-<span id="cb7-64"><a href="#cb7-64" aria-hidden="true" tabindex="-1"></a>    <span class="fu">arrange</span>(AIC)</span>
-<span id="cb7-65"><a href="#cb7-65" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-66"><a href="#cb7-66" aria-hidden="true" tabindex="-1"></a>  data_list_aic[[i]] <span class="ot">&lt;-</span> aic_tbl <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
+<span id="cb7-51"><a href="#cb7-51" aria-hidden="true" tabindex="-1"></a>  mesh <span class="ot">&lt;-</span> <span class="fu">make_mesh</span>(dd, <span class="at">xy_cols =</span> <span class="fu">c</span>(<span class="st">&quot;X&quot;</span>, <span class="st">&quot;Y&quot;</span>), <span class="at">cutoff =</span> <span class="dv">15</span>)</span>
+<span id="cb7-52"><a href="#cb7-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-53"><a href="#cb7-53" aria-hidden="true" tabindex="-1"></a>  fits <span class="ot">&lt;-</span> purrr<span class="sc">::</span><span class="fu">imap</span>(model_specs, <span class="cf">function</span>(spec, model_name) {</span>
+<span id="cb7-54"><a href="#cb7-54" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="fu">paste</span>(i, model_name))</span>
+<span id="cb7-55"><a href="#cb7-55" aria-hidden="true" tabindex="-1"></a>    <span class="fu">fit_one</span>(spec<span class="sc">$</span>rhs, spec<span class="sc">$</span>priors, dd, mesh)</span>
+<span id="cb7-56"><a href="#cb7-56" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb7-57"><a href="#cb7-57" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-58"><a href="#cb7-58" aria-hidden="true" tabindex="-1"></a>  <span class="co"># For breakpoint models, check the final fit of the profile</span></span>
+<span id="cb7-59"><a href="#cb7-59" aria-hidden="true" tabindex="-1"></a>  san_i <span class="ot">&lt;-</span> purrr<span class="sc">::</span><span class="fu">map</span>(fits, \(f) sdmTMB<span class="sc">::</span><span class="fu">sanity</span>(<span class="cf">if</span> (<span class="fu">inherits</span>(f, <span class="st">&quot;breakpt_profile&quot;</span>)) f<span class="sc">$</span>fit <span class="cf">else</span> f, <span class="at">silent =</span> <span class="cn">TRUE</span>))</span>
+<span id="cb7-60"><a href="#cb7-60" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-61"><a href="#cb7-61" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Save AIC</span></span>
+<span id="cb7-62"><a href="#cb7-62" aria-hidden="true" tabindex="-1"></a>  aic_tbl <span class="ot">&lt;-</span> tibble<span class="sc">::</span><span class="fu">tibble</span>(</span>
+<span id="cb7-63"><a href="#cb7-63" aria-hidden="true" tabindex="-1"></a>    <span class="at">model =</span> <span class="fu">names</span>(fits),</span>
+<span id="cb7-64"><a href="#cb7-64" aria-hidden="true" tabindex="-1"></a>    <span class="at">AIC =</span> purrr<span class="sc">::</span><span class="fu">map_dbl</span>(fits, AIC)</span>
+<span id="cb7-65"><a href="#cb7-65" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb7-66"><a href="#cb7-66" aria-hidden="true" tabindex="-1"></a>    <span class="fu">arrange</span>(AIC)</span>
 <span id="cb7-67"><a href="#cb7-67" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-68"><a href="#cb7-68" aria-hidden="true" tabindex="-1"></a>  san_list[[i]] <span class="ot">&lt;-</span> purrr<span class="sc">::</span><span class="fu">imap_dfr</span>(san_i, <span class="sc">~</span> <span class="fu">as_tibble</span>(.x) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> .y)) <span class="sc">|&gt;</span></span>
-<span id="cb7-69"><a href="#cb7-69" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
-<span id="cb7-70"><a href="#cb7-70" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-71"><a href="#cb7-71" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Save what&#39;s needed to refit the AIC-winning model fresh in 02 (no model</span></span>
-<span id="cb7-72"><a href="#cb7-72" aria-hidden="true" tabindex="-1"></a>  <span class="co"># object itself, since it&#39;s always refit rather than reloaded)</span></span>
-<span id="cb7-73"><a href="#cb7-73" aria-hidden="true" tabindex="-1"></a>  best_name <span class="ot">&lt;-</span> aic_tbl<span class="sc">$</span>model[<span class="dv">1</span>]</span>
-<span id="cb7-74"><a href="#cb7-74" aria-hidden="true" tabindex="-1"></a>  <span class="fu">saveRDS</span>(</span>
-<span id="cb7-75"><a href="#cb7-75" aria-hidden="true" tabindex="-1"></a>    <span class="fu">list</span>(</span>
-<span id="cb7-76"><a href="#cb7-76" aria-hidden="true" tabindex="-1"></a>      <span class="at">rhs =</span> model_specs[[best_name]]<span class="sc">$</span>rhs,</span>
-<span id="cb7-77"><a href="#cb7-77" aria-hidden="true" tabindex="-1"></a>      <span class="at">priors =</span> model_specs[[best_name]]<span class="sc">$</span>priors</span>
-<span id="cb7-78"><a href="#cb7-78" aria-hidden="true" tabindex="-1"></a>    ),</span>
-<span id="cb7-79"><a href="#cb7-79" aria-hidden="true" tabindex="-1"></a>    <span class="fu">paste0</span>(home, <span class="st">&quot;/output/model01_&quot;</span>, i, <span class="st">&quot;.rds&quot;</span>)</span>
-<span id="cb7-80"><a href="#cb7-80" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb7-81"><a href="#cb7-81" aria-hidden="true" tabindex="-1"></a>}</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb7-68"><a href="#cb7-68" aria-hidden="true" tabindex="-1"></a>  data_list_aic[[i]] <span class="ot">&lt;-</span> aic_tbl <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
+<span id="cb7-69"><a href="#cb7-69" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-70"><a href="#cb7-70" aria-hidden="true" tabindex="-1"></a>  san_list[[i]] <span class="ot">&lt;-</span> purrr<span class="sc">::</span><span class="fu">imap_dfr</span>(san_i, <span class="sc">~</span> <span class="fu">as_tibble</span>(.x) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> .y)) <span class="sc">|&gt;</span></span>
+<span id="cb7-71"><a href="#cb7-71" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
+<span id="cb7-72"><a href="#cb7-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-73"><a href="#cb7-73" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Save what&#39;s needed to refit the AIC-winning model fresh in 02 (no model</span></span>
+<span id="cb7-74"><a href="#cb7-74" aria-hidden="true" tabindex="-1"></a>  <span class="co"># object itself, since it&#39;s always refit rather than reloaded)</span></span>
+<span id="cb7-75"><a href="#cb7-75" aria-hidden="true" tabindex="-1"></a>  best_name <span class="ot">&lt;-</span> aic_tbl<span class="sc">$</span>model[<span class="dv">1</span>]</span>
+<span id="cb7-76"><a href="#cb7-76" aria-hidden="true" tabindex="-1"></a>  <span class="fu">saveRDS</span>(</span>
+<span id="cb7-77"><a href="#cb7-77" aria-hidden="true" tabindex="-1"></a>    <span class="fu">list</span>(</span>
+<span id="cb7-78"><a href="#cb7-78" aria-hidden="true" tabindex="-1"></a>      <span class="at">rhs =</span> model_specs[[best_name]]<span class="sc">$</span>rhs,</span>
+<span id="cb7-79"><a href="#cb7-79" aria-hidden="true" tabindex="-1"></a>      <span class="at">priors =</span> model_specs[[best_name]]<span class="sc">$</span>priors</span>
+<span id="cb7-80"><a href="#cb7-80" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb7-81"><a href="#cb7-81" aria-hidden="true" tabindex="-1"></a>    <span class="fu">paste0</span>(home, <span class="st">&quot;/output/model01_&quot;</span>, i, <span class="st">&quot;.rds&quot;</span>)</span>
+<span id="cb7-82"><a href="#cb7-82" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb7-83"><a href="#cb7-83" aria-hidden="true" tabindex="-1"></a>}</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] &quot;cod_adult m0&quot;</code></pre>
 </div>
@@ -3359,7 +3361,8 @@ vertical-align: -.125em;
 [1] &quot;cod_adult m4&quot;</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>[1] &quot;cod_adult m5&quot;</code></pre>
+<pre><code>[1] &quot;cod_adult m5&quot;
+[1] &quot;cod_adult m6&quot;</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] &quot;flounder_adult m0&quot;</code></pre>
@@ -3375,7 +3378,8 @@ vertical-align: -.125em;
 [1] &quot;flounder_adult m4&quot;</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>[1] &quot;flounder_adult m5&quot;</code></pre>
+<pre><code>[1] &quot;flounder_adult m5&quot;
+[1] &quot;flounder_adult m6&quot;</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] &quot;plaice_adult m0&quot;</code></pre>
@@ -3394,6 +3398,9 @@ vertical-align: -.125em;
 <pre><code>[1] &quot;plaice_adult m5&quot;</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
+<pre><code>[1] &quot;plaice_adult m6&quot;</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
 <pre><code>[1] &quot;cod_juvenile m0&quot;</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
@@ -3407,7 +3414,8 @@ vertical-align: -.125em;
 [1] &quot;cod_juvenile m4&quot;</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>[1] &quot;cod_juvenile m5&quot;</code></pre>
+<pre><code>[1] &quot;cod_juvenile m5&quot;
+[1] &quot;cod_juvenile m6&quot;</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] &quot;flounder_juvenile m0&quot;</code></pre>
@@ -3423,7 +3431,8 @@ vertical-align: -.125em;
 [1] &quot;flounder_juvenile m4&quot;</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>[1] &quot;flounder_juvenile m5&quot;</code></pre>
+<pre><code>[1] &quot;flounder_juvenile m5&quot;
+[1] &quot;flounder_juvenile m6&quot;</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] &quot;plaice_juvenile m0&quot;</code></pre>
@@ -3439,13 +3448,14 @@ vertical-align: -.125em;
 [1] &quot;plaice_juvenile m4&quot;</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>[1] &quot;plaice_juvenile m5&quot;</code></pre>
+<pre><code>[1] &quot;plaice_juvenile m5&quot;
+[1] &quot;plaice_juvenile m6&quot;</code></pre>
 </div>
-<div class="sourceCode cell-code" id="cb38"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Save aic as data frames</span></span>
-<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>data_aic <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(data_list_aic)</span>
-<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a>san <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(san_list)</span>
-<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a>san <span class="sc">|&gt;</span> <span class="fu">as.data.frame</span>()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Save aic as data frames</span></span>
+<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a>data_aic <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(data_list_aic)</span>
+<span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a>san <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(san_list)</span>
+<span id="cb39-4"><a href="#cb39-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-5"><a href="#cb39-5" aria-hidden="true" tabindex="-1"></a>san <span class="sc">|&gt;</span> <span class="fu">as.data.frame</span>()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>   hessian_ok eigen_values_ok nlminb_ok range_ok gradients_ok se_magnitude_ok
 1        TRUE            TRUE      TRUE     TRUE         TRUE            TRUE
@@ -3484,6 +3494,12 @@ vertical-align: -.125em;
 34       TRUE            TRUE      TRUE     TRUE         TRUE            TRUE
 35       TRUE            TRUE      TRUE     TRUE         TRUE            TRUE
 36       TRUE            TRUE      TRUE     TRUE         TRUE            TRUE
+37       TRUE            TRUE      TRUE     TRUE         TRUE            TRUE
+38       TRUE            TRUE      TRUE     TRUE         TRUE            TRUE
+39       TRUE            TRUE      TRUE     TRUE         TRUE            TRUE
+40       TRUE            TRUE      TRUE     TRUE         TRUE            TRUE
+41       TRUE            TRUE      TRUE     TRUE         TRUE            TRUE
+42       TRUE            TRUE      TRUE     TRUE         TRUE            TRUE
    se_na_ok sigmas_ok breakpt_ok all_ok model             group
 1      TRUE      TRUE       TRUE   TRUE    m0         cod_adult
 2      TRUE      TRUE       TRUE   TRUE    m1         cod_adult
@@ -3491,39 +3507,45 @@ vertical-align: -.125em;
 4      TRUE      TRUE       TRUE   TRUE    m3         cod_adult
 5      TRUE      TRUE       TRUE   TRUE    m4         cod_adult
 6      TRUE      TRUE       TRUE   TRUE    m5         cod_adult
-7      TRUE      TRUE       TRUE   TRUE    m0    flounder_adult
-8      TRUE      TRUE       TRUE   TRUE    m1    flounder_adult
-9      TRUE      TRUE       TRUE   TRUE    m2    flounder_adult
-10     TRUE      TRUE       TRUE   TRUE    m3    flounder_adult
-11     TRUE      TRUE       TRUE   TRUE    m4    flounder_adult
-12     TRUE      TRUE       TRUE   TRUE    m5    flounder_adult
-13     TRUE      TRUE       TRUE   TRUE    m0      plaice_adult
-14     TRUE      TRUE       TRUE   TRUE    m1      plaice_adult
-15     TRUE      TRUE       TRUE   TRUE    m2      plaice_adult
-16     TRUE      TRUE       TRUE   TRUE    m3      plaice_adult
-17     TRUE      TRUE       TRUE   TRUE    m4      plaice_adult
-18     TRUE      TRUE       TRUE   TRUE    m5      plaice_adult
-19     TRUE      TRUE       TRUE   TRUE    m0      cod_juvenile
-20     TRUE      TRUE       TRUE   TRUE    m1      cod_juvenile
-21     TRUE      TRUE       TRUE   TRUE    m2      cod_juvenile
-22     TRUE      TRUE       TRUE   TRUE    m3      cod_juvenile
-23     TRUE      TRUE       TRUE   TRUE    m4      cod_juvenile
-24     TRUE      TRUE       TRUE   TRUE    m5      cod_juvenile
-25     TRUE      TRUE       TRUE   TRUE    m0 flounder_juvenile
-26     TRUE      TRUE       TRUE   TRUE    m1 flounder_juvenile
-27     TRUE      TRUE       TRUE   TRUE    m2 flounder_juvenile
-28     TRUE      TRUE       TRUE   TRUE    m3 flounder_juvenile
-29     TRUE      TRUE       TRUE   TRUE    m4 flounder_juvenile
-30     TRUE      TRUE       TRUE   TRUE    m5 flounder_juvenile
-31     TRUE      TRUE       TRUE   TRUE    m0   plaice_juvenile
-32     TRUE      TRUE       TRUE   TRUE    m1   plaice_juvenile
-33     TRUE      TRUE       TRUE   TRUE    m2   plaice_juvenile
-34     TRUE      TRUE       TRUE   TRUE    m3   plaice_juvenile
-35     TRUE      TRUE       TRUE   TRUE    m4   plaice_juvenile
-36     TRUE      TRUE       TRUE   TRUE    m5   plaice_juvenile</code></pre>
+7      TRUE      TRUE       TRUE   TRUE    m6         cod_adult
+8      TRUE      TRUE       TRUE   TRUE    m0    flounder_adult
+9      TRUE      TRUE       TRUE   TRUE    m1    flounder_adult
+10     TRUE      TRUE       TRUE   TRUE    m2    flounder_adult
+11     TRUE      TRUE       TRUE   TRUE    m3    flounder_adult
+12     TRUE      TRUE       TRUE   TRUE    m4    flounder_adult
+13     TRUE      TRUE       TRUE   TRUE    m5    flounder_adult
+14     TRUE      TRUE       TRUE   TRUE    m6    flounder_adult
+15     TRUE      TRUE       TRUE   TRUE    m0      plaice_adult
+16     TRUE      TRUE       TRUE   TRUE    m1      plaice_adult
+17     TRUE      TRUE       TRUE   TRUE    m2      plaice_adult
+18     TRUE      TRUE       TRUE   TRUE    m3      plaice_adult
+19     TRUE      TRUE       TRUE   TRUE    m4      plaice_adult
+20     TRUE      TRUE       TRUE   TRUE    m5      plaice_adult
+21     TRUE      TRUE       TRUE   TRUE    m6      plaice_adult
+22     TRUE      TRUE       TRUE   TRUE    m0      cod_juvenile
+23     TRUE      TRUE       TRUE   TRUE    m1      cod_juvenile
+24     TRUE      TRUE       TRUE   TRUE    m2      cod_juvenile
+25     TRUE      TRUE       TRUE   TRUE    m3      cod_juvenile
+26     TRUE      TRUE       TRUE   TRUE    m4      cod_juvenile
+27     TRUE      TRUE       TRUE   TRUE    m5      cod_juvenile
+28     TRUE      TRUE       TRUE   TRUE    m6      cod_juvenile
+29     TRUE      TRUE       TRUE   TRUE    m0 flounder_juvenile
+30     TRUE      TRUE       TRUE   TRUE    m1 flounder_juvenile
+31     TRUE      TRUE       TRUE   TRUE    m2 flounder_juvenile
+32     TRUE      TRUE       TRUE   TRUE    m3 flounder_juvenile
+33     TRUE      TRUE       TRUE   TRUE    m4 flounder_juvenile
+34     TRUE      TRUE       TRUE   TRUE    m5 flounder_juvenile
+35     TRUE      TRUE       TRUE   TRUE    m6 flounder_juvenile
+36     TRUE      TRUE       TRUE   TRUE    m0   plaice_juvenile
+37     TRUE      TRUE       TRUE   TRUE    m1   plaice_juvenile
+38     TRUE      TRUE       TRUE   TRUE    m2   plaice_juvenile
+39     TRUE      TRUE       TRUE   TRUE    m3   plaice_juvenile
+40     TRUE      TRUE       TRUE   TRUE    m4   plaice_juvenile
+41     TRUE      TRUE       TRUE   TRUE    m5   plaice_juvenile
+42     TRUE      TRUE       TRUE   TRUE    m6   plaice_juvenile</code></pre>
 </div>
-<div class="sourceCode cell-code" id="cb40"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(data_aic, <span class="fu">paste0</span>(home, <span class="st">&quot;/output/data_aic_01.csv&quot;</span>))</span>
-<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(san, <span class="fu">paste0</span>(home, <span class="st">&quot;/output/sanity_01.csv&quot;</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb41"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(data_aic, <span class="fu">paste0</span>(home, <span class="st">&quot;/output/data_aic_01.csv&quot;</span>))</span>
+<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(san, <span class="fu">paste0</span>(home, <span class="st">&quot;/output/sanity_01.csv&quot;</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
 

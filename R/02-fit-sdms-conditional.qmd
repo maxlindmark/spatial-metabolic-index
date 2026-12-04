@@ -93,20 +93,19 @@ d <- d |>
     year_f = as.factor(year)
   )
 
-# Per-cell temporal min/median/max of temp/oxy (quarter 4), shared across all
-# groups, used to build the low/median/high environment scenario grids below.
+# Per-cell temporal 10th percentile/median/90th percentile of temp/oxy (quarter 4), shared across all groups, used to build the low/median/high environment scenario grids below. Percentiles rather than min/max so that single extreme years don't drive the scenarios. The columns keep the names _min and _max for the low and high ends
 cell_env <- pred_grid |>
   filter(quarter == 4) |>
   summarise(
     sal_sc = median(sal_sc),
     depth_sc = first(depth_sc),
     depth_sq = first(depth_sq),
-    temp_sc_min = min(temp_sc),
+    temp_sc_min = quantile(temp_sc, 0.1),
     temp_sc_p50 = quantile(temp_sc, 0.5),
-    temp_sc_max = max(temp_sc),
-    oxy_sc_min = min(oxy_sc),
+    temp_sc_max = quantile(temp_sc, 0.9),
+    oxy_sc_min = quantile(oxy_sc, 0.1),
     oxy_sc_p50 = quantile(oxy_sc, 0.5),
-    oxy_sc_max = max(oxy_sc),
+    oxy_sc_max = quantile(oxy_sc, 0.9),
     .by = c(X, Y)
   )
 ```
@@ -287,6 +286,8 @@ san_list <- list()
 profile_list <- list()
 breakpt_list <- list()
 mix_weight_list <- list()
+tempoxy_point_list <- list()
+tempoxy_sims_list <- list()
 
 for (i in unique(d$group)) {
   # Seed per group so residual simulations and parameter draws are reproducible, also when running a single group
@@ -427,6 +428,9 @@ for (i in unique(d$group)) {
 
     pred <- bind_cols(pred, mix_predict(fits, w, nd))
     rm(fits)
+  } else {
+    # Models without a breakpoint have no breakpoint uncertainty to average over, so the "mixed" predictions (used in 03) are the predictions of the fitted model
+    pred <- pred |> mutate(est_mix = est, est_se_mix = est_se)
   }
 
   pred_list[[i]] <- pred
@@ -440,9 +444,10 @@ for (i in unique(d$group)) {
   pred_grid_list[[i]] <- p
 
   # Manipulated predictions for counterfactual scenarios. 
-  index_low <- min(dd_index$index_sc, na.rm = TRUE)
-  index_med <- median(dd_index$index_sc, na.rm = TRUE)
-  index_high <- max(dd_index$index_sc, na.rm = TRUE)
+  # 10th percentile, median and 90th percentile of the annual biomass index (one value per year, not per haul, so years with many hauls don't get more weight), matching the percentiles used for the environment
+  index_low <- quantile(ind$index_sc, 0.1, na.rm = TRUE)
+  index_med <- median(ind$index_sc, na.rm = TRUE)
+  index_high <- quantile(ind$index_sc, 0.9, na.rm = TRUE)
 
   anchor_year <- min(dd$year) # any real fitted year; its year_f contribution
   # is chanaged to the mean anyway for the environment/index axes below
@@ -469,6 +474,20 @@ for (i in unique(d$group)) {
   comp_median <- counterfactual_components(m, make_nd(cell_env$temp_sc_p50, cell_env$oxy_sc_p50))
   comp_env_low <- counterfactual_components(m, make_nd(cell_env$temp_sc_max, cell_env$oxy_sc_min))
   comp_env_high <- counterfactual_components(m, make_nd(cell_env$temp_sc_min, cell_env$oxy_sc_max))
+
+  # Separate contributions of temperature and oxygen to the environment scenario: from cool and oxygen-rich (comp_env_high), change only temperature to its maximum, or only oxygen to its minimum
+  comp_temp_only <- counterfactual_components(m, make_nd(cell_env$temp_sc_max, cell_env$oxy_sc_max))
+  comp_oxy_only <- counterfactual_components(m, make_nd(cell_env$temp_sc_min, cell_env$oxy_sc_min))
+
+  thresh_point <- cumbio_thresh(combine_eta(comp_median, index_med)$est, occ_prop)
+  occ_from_point <- combine_eta(comp_env_high, index_med)$est >= thresh_point
+
+  tempoxy_point_list[[i]] <- bind_rows(
+    occ_delta(occ_from_point, combine_eta(comp_temp_only, index_med)$est >= thresh_point) |> mutate(scenario = "temperature"),
+    occ_delta(occ_from_point, combine_eta(comp_oxy_only, index_med)$est >= thresh_point) |> mutate(scenario = "oxygen"),
+    occ_delta(occ_from_point, combine_eta(comp_env_low, index_med)$est >= thresh_point) |> mutate(scenario = "environment")
+  ) |>
+    mutate(group = i)
 
   scenario_pred <- bind_rows(
     combine_eta(comp_median, index_med) |> mutate(scenario = "environment", level = "median"),
@@ -511,6 +530,8 @@ for (i in unique(d$group)) {
   rep_median <- purrr::map(draws, obj_median$report)
   rep_env_low <- purrr::map(draws, obj_env_low$report)
   rep_env_high <- purrr::map(draws, obj_env_high$report)
+  rep_temp_only <- purrr::map(draws, attr(comp_temp_only, "obj")$report)
+  rep_oxy_only <- purrr::map(draws, attr(comp_oxy_only, "obj")$report)
 
   occupancy_sims_list[[i]] <- purrr::map_dfr(seq_len(n_sims), function(s) {
     # Threshold recomputed per draw
@@ -527,6 +548,23 @@ for (i in unique(d$group)) {
         mutate(scenario = "environment"),
       occ_delta(est_index_low_s >= thresh_s, est_index_high_s >= thresh_s) |>
         mutate(scenario = "index")
+    ) |>
+      mutate(sim_index = s)
+  }) |>
+    mutate(group = i)
+
+  # Same draws and per-draw threshold, for the temperature-only and oxygen-only scenarios. Saved separately so the scenarios in occupancy_sims (used in 03) are unchanged
+  tempoxy_sims_list[[i]] <- purrr::map_dfr(seq_len(n_sims), function(s) {
+    thresh_s <- cumbio_thresh(exp(eta_from_report(rep_median[[s]], index_med)), occ_prop)
+    occ_from_s <- exp(eta_from_report(rep_env_high[[s]], index_med)) >= thresh_s
+
+    bind_rows(
+      occ_delta(occ_from_s, exp(eta_from_report(rep_temp_only[[s]], index_med)) >= thresh_s) |>
+        mutate(scenario = "temperature"),
+      occ_delta(occ_from_s, exp(eta_from_report(rep_oxy_only[[s]], index_med)) >= thresh_s) |>
+        mutate(scenario = "oxygen"),
+      occ_delta(occ_from_s, exp(eta_from_report(rep_env_low[[s]], index_med)) >= thresh_s) |>
+        mutate(scenario = "environment")
     ) |>
       mutate(sim_index = s)
   }) |>
@@ -555,6 +593,8 @@ san <- dplyr::bind_rows(san_list)
 breakpt_profiles <- dplyr::bind_rows(profile_list)
 breakpt_estimates <- dplyr::bind_rows(breakpt_list)
 mix_weights <- dplyr::bind_rows(mix_weight_list)
+tempoxy_point <- dplyr::bind_rows(tempoxy_point_list)
+tempoxy_sims <- dplyr::bind_rows(tempoxy_sims_list)
 
 san |> as.data.frame()
 
@@ -579,6 +619,31 @@ write_csv(eaos, paste0(home, "/output/eaos_02_sdms.csv"))
 write_csv(breakpt_profiles, paste0(home, "/output/breakpt_profiles_02_sdms.csv"))
 write_csv(breakpt_estimates, paste0(home, "/output/breakpt_estimates_02_sdms.csv"))
 write_csv(mix_weights, paste0(home, "/output/breakpt_mix_weights_02_sdms.csv"))
+write_csv(tempoxy_point, paste0(home, "/output/tempoxy_point_02_sdms.csv"))
+write_csv(tempoxy_sims, paste0(home, "/output/tempoxy_sims_02_sdms.csv"))
+```
+
+## Net change in area occupied due to temperature and oxygen
+
+Net change (%) in the area occupied when conditions change from cool and oxygen-rich to warm and oxygen-poor (environment), and when only temperature or only oxygen changes. Point estimates with the 2.5th and 97.5th percentiles of the 500 simulation draws, and the proportion of draws with a positive net change. The model is additive in temperature and oxygen, but the separate changes don't sum to the joint change because occupancy is a threshold.
+
+```{r}
+tempoxy_table <- tempoxy_sims |>
+  summarise(
+    lwr = quantile(net, 0.025),
+    upr = quantile(net, 0.975),
+    prop_pos = mean(net > 0),
+    .by = c(group, scenario)
+  ) |>
+  left_join(tempoxy_point |> select(group, scenario, net), by = c("group", "scenario")) |>
+  mutate(value = sprintf("%.0f [%.0f, %.0f] (%.2f)", net, lwr, upr, prop_pos)) |>
+  select(group, scenario, value) |>
+  pivot_wider(names_from = scenario, values_from = value) |>
+  select(group, temperature, oxygen, environment)
+
+knitr::kable(tempoxy_table)
+
+write_csv(tempoxy_table, paste0(home, "/output/tempoxy_table_02_sdms.csv"))
 ```
 
 ## Plot residuals

@@ -111,6 +111,7 @@ pred_grid$lat <- lonlat[, 2]
 ggplot(filter(pred_grid, year == 1999), aes(lon, lat)) + geom_point()
 
 # Add depth now to remove islands and remaining land
+# The depth raster is not included in this repository because of its size. It is the EMODnet Digital Bathymetry (DTM 2022), layer "Mean depth natural colour (with land)", downloaded as NetCDF from the EMODnet Bathymetry portal (https://emodnet.ec.europa.eu/en/bathymetry) for an area covering the study area. To run this script, download it and change the path below to where you saved it
 dep_raster <- terra::rast("/Users/maxlindmark/Dropbox/max-work/R/pred-prey-overlap/data/covariates/depth/Mean depth natural colour (with land).nc")
 
 pred_grid$depth <- terra::extract(dep_raster, pred_grid |> dplyr::select(lon, lat))$elevation*-1

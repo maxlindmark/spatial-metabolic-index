@@ -191,7 +191,9 @@ model_specs <- list(
   m2 = list(rhs = "temp_sc * oxy_sc", priors = sdmTMBpriors()),
   m3 = list(rhs = "temp_sc + temp_sq + breakpt(oxy_sc)", priors = sdmTMBpriors()),
   m4 = list(rhs = "phi_sc", priors = sdmTMBpriors()),
-  m5 = list(rhs = "breakpt(phi_sc)", priors = sdmTMBpriors())
+  m5 = list(rhs = "breakpt(phi_sc)", priors = sdmTMBpriors()),
+  # Quadratic temperature effect and an interaction between temperature and oxygen, so that the temperature at which warming becomes harmful can depend on oxygen
+  m6 = list(rhs = "temp_sc + temp_sq + oxy_sc + temp_sc:oxy_sc", priors = sdmTMBpriors())
 )
 
 fit_one <- function(rhs, priors, dd, mesh, spatial_varying = NULL) {

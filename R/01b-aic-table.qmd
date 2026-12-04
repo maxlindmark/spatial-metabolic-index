@@ -50,7 +50,8 @@ aic <- read_csv(paste0(home, "/output/data_aic_01.csv")) |>
          formula = ifelse(model == "m2", "*temp×oxy*", formula),
          formula = ifelse(model == "m3", "*temp+temp<sup>2</sup>+bp(oxy)*", formula),
          formula = ifelse(model == "m4", "*\u03C6*", formula),
-         formula = ifelse(model == "m5", "*bp(\u03C6)*", formula)
+         formula = ifelse(model == "m5", "*bp(\u03C6)*", formula),
+         formula = ifelse(model == "m6", "*temp+temp<sup>2</sup>+oxy+temp×oxy*", formula)
          ) |> 
   group_by(group) |> 
   mutate(delta_aic = AIC - min(AIC),

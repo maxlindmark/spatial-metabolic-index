@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Max Lindmark">
-<meta name="dcterms.date" content="2026-11-24">
+<meta name="dcterms.date" content="2026-12-03">
 
 <title>Fit models to biomass density and extract conditional predictions</title>
 <style>
@@ -3072,6 +3072,7 @@ vertical-align: -.125em;
   <li><a href="#read-data" id="toc-read-data" class="nav-link" data-scroll-target="#read-data">Read data</a></li>
   <li><a href="#scale-variables" id="toc-scale-variables" class="nav-link" data-scroll-target="#scale-variables">Scale variables</a></li>
   <li><a href="#fit-the-model-that-is-preferred-by-the-given-group" id="toc-fit-the-model-that-is-preferred-by-the-given-group" class="nav-link" data-scroll-target="#fit-the-model-that-is-preferred-by-the-given-group">Fit the model that is preferred by the given group</a></li>
+  <li><a href="#net-change-in-area-occupied-due-to-temperature-and-oxygen" id="toc-net-change-in-area-occupied-due-to-temperature-and-oxygen" class="nav-link" data-scroll-target="#net-change-in-area-occupied-due-to-temperature-and-oxygen">Net change in area occupied due to temperature and oxygen</a></li>
   <li><a href="#plot-residuals" id="toc-plot-residuals" class="nav-link" data-scroll-target="#plot-residuals">Plot residuals</a></li>
   <li><a href="#plot-predicted-density" id="toc-plot-predicted-density" class="nav-link" data-scroll-target="#plot-predicted-density">Plot predicted density</a></li>
   </ul>
@@ -3098,7 +3099,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">2026-11-24</p>
+      <p class="date">2026-12-03</p>
     </div>
   </div>
   
@@ -3179,22 +3180,21 @@ vertical-align: -.125em;
 <span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>    <span class="at">year_f =</span> <span class="fu">as.factor</span>(year)</span>
 <span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>  )</span>
 <span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a><span class="co"># Per-cell temporal min/median/max of temp/oxy (quarter 4), shared across all</span></span>
-<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a><span class="co"># groups, used to build the low/median/high environment scenario grids below.</span></span>
-<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a>cell_env <span class="ot">&lt;-</span> pred_grid <span class="sc">|&gt;</span></span>
-<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(quarter <span class="sc">==</span> <span class="dv">4</span>) <span class="sc">|&gt;</span></span>
-<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
-<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a>    <span class="at">sal_sc =</span> <span class="fu">median</span>(sal_sc),</span>
-<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a>    <span class="at">depth_sc =</span> <span class="fu">first</span>(depth_sc),</span>
-<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a>    <span class="at">depth_sq =</span> <span class="fu">first</span>(depth_sq),</span>
-<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a>    <span class="at">temp_sc_min =</span> <span class="fu">min</span>(temp_sc),</span>
-<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a>    <span class="at">temp_sc_p50 =</span> <span class="fu">quantile</span>(temp_sc, <span class="fl">0.5</span>),</span>
-<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a>    <span class="at">temp_sc_max =</span> <span class="fu">max</span>(temp_sc),</span>
-<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a>    <span class="at">oxy_sc_min =</span> <span class="fu">min</span>(oxy_sc),</span>
-<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a>    <span class="at">oxy_sc_p50 =</span> <span class="fu">quantile</span>(oxy_sc, <span class="fl">0.5</span>),</span>
-<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a>    <span class="at">oxy_sc_max =</span> <span class="fu">max</span>(oxy_sc),</span>
-<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a>    <span class="at">.by =</span> <span class="fu">c</span>(X, Y)</span>
-<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a>  )</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a><span class="co"># Per-cell temporal 10th percentile/median/90th percentile of temp/oxy (quarter 4), shared across all groups, used to build the low/median/high environment scenario grids below. Percentiles rather than min/max so that single extreme years don&#39;t drive the scenarios. The columns keep the names _min and _max for the low and high ends</span></span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>cell_env <span class="ot">&lt;-</span> pred_grid <span class="sc">|&gt;</span></span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(quarter <span class="sc">==</span> <span class="dv">4</span>) <span class="sc">|&gt;</span></span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a>    <span class="at">sal_sc =</span> <span class="fu">median</span>(sal_sc),</span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a>    <span class="at">depth_sc =</span> <span class="fu">first</span>(depth_sc),</span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a>    <span class="at">depth_sq =</span> <span class="fu">first</span>(depth_sq),</span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a>    <span class="at">temp_sc_min =</span> <span class="fu">quantile</span>(temp_sc, <span class="fl">0.1</span>),</span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a>    <span class="at">temp_sc_p50 =</span> <span class="fu">quantile</span>(temp_sc, <span class="fl">0.5</span>),</span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a>    <span class="at">temp_sc_max =</span> <span class="fu">quantile</span>(temp_sc, <span class="fl">0.9</span>),</span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a>    <span class="at">oxy_sc_min =</span> <span class="fu">quantile</span>(oxy_sc, <span class="fl">0.1</span>),</span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a>    <span class="at">oxy_sc_p50 =</span> <span class="fu">quantile</span>(oxy_sc, <span class="fl">0.5</span>),</span>
+<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a>    <span class="at">oxy_sc_max =</span> <span class="fu">quantile</span>(oxy_sc, <span class="fl">0.9</span>),</span>
+<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a>    <span class="at">.by =</span> <span class="fu">c</span>(X, Y)</span>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a>  )</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
 <section id="fit-the-model-that-is-preferred-by-the-given-group" class="level2">
@@ -3206,7 +3206,7 @@ vertical-align: -.125em;
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;density ~ 0 + year_f + (1|month_f)&quot;</span>,</span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot; + sal_sc + depth_sc + depth_sq + &quot;</span>, rhs</span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>  ))</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>  <span class="co"># The likelihood is not smooth in the breakpoint, so estimating it directly can stop at the wrong breakpoint while reporting convergence. Instead, estimate it by profile likelihood, and use the model fit with the breakpoint fixed at its best value. The profile (likelihood profile, breakpoint and its interval) is kept in $breakpt_profile</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Estimate breakpoint by profile likelihood, see 01 and link to sdmTMB</span></span>
 <span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">str_detect</span>(rhs, <span class="st">&quot;breakpt</span><span class="sc">\\</span><span class="st">(&quot;</span>)) {</span>
 <span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    p <span class="ot">&lt;-</span> <span class="fu">profile_breakpt</span>(form,</span>
 <span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>      <span class="at">data =</span> dd,</span>
@@ -3290,221 +3290,221 @@ vertical-align: -.125em;
 <span id="cb4-87"><a href="#cb4-87" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-88"><a href="#cb4-88" aria-hidden="true" tabindex="-1"></a><span class="co"># Helper functions to do this inside the loop:</span></span>
 <span id="cb4-89"><a href="#cb4-89" aria-hidden="true" tabindex="-1"></a>counterfactual_components <span class="ot">&lt;-</span> <span class="cf">function</span>(m, newdata, <span class="at">neutralize_year =</span> <span class="cn">TRUE</span>) {</span>
-<span id="cb4-90"><a href="#cb4-90" aria-hidden="true" tabindex="-1"></a>  <span class="co"># RTMB object projecting onto newdata (sdmTMB &gt;= 1.2.0 has no C++ TMB backend); the random effects are taken at their fitted values in m$last.par.best</span></span>
-<span id="cb4-91"><a href="#cb4-91" aria-hidden="true" tabindex="-1"></a>  obj <span class="ot">&lt;-</span> <span class="fu">predict</span>(m, <span class="at">newdata =</span> newdata, <span class="at">return_tmb_object =</span> <span class="cn">TRUE</span>)<span class="sc">$</span>obj</span>
-<span id="cb4-92"><a href="#cb4-92" aria-hidden="true" tabindex="-1"></a>  par <span class="ot">&lt;-</span> m<span class="sc">$</span>last.par.best</span>
-<span id="cb4-93"><a href="#cb4-93" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-94"><a href="#cb4-94" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (neutralize_year) {</span>
-<span id="cb4-95"><a href="#cb4-95" aria-hidden="true" tabindex="-1"></a>    n_year_terms <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="fu">str_starts</span>(<span class="fu">tidy</span>(m)<span class="sc">$</span>term, <span class="st">&quot;year_f&quot;</span>))</span>
-<span id="cb4-96"><a href="#cb4-96" aria-hidden="true" tabindex="-1"></a>    b_idx <span class="ot">&lt;-</span> <span class="fu">which</span>(<span class="fu">names</span>(par) <span class="sc">==</span> <span class="st">&quot;b_j&quot;</span>)[<span class="fu">seq_len</span>(n_year_terms)]</span>
-<span id="cb4-97"><a href="#cb4-97" aria-hidden="true" tabindex="-1"></a>    par[b_idx] <span class="ot">&lt;-</span> <span class="fu">mean</span>(par[b_idx])</span>
-<span id="cb4-98"><a href="#cb4-98" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb4-99"><a href="#cb4-99" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-100"><a href="#cb4-100" aria-hidden="true" tabindex="-1"></a>  rep <span class="ot">&lt;-</span> obj<span class="sc">$</span><span class="fu">report</span>(par)</span>
-<span id="cb4-101"><a href="#cb4-101" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Note spatiotemporal random effects are omitted</span></span>
-<span id="cb4-102"><a href="#cb4-102" aria-hidden="true" tabindex="-1"></a>  out <span class="ot">&lt;-</span> newdata <span class="sc">|&gt;</span></span>
-<span id="cb4-103"><a href="#cb4-103" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(</span>
-<span id="cb4-104"><a href="#cb4-104" aria-hidden="true" tabindex="-1"></a>      <span class="at">eta_fixed =</span> rep<span class="sc">$</span>proj_fe[, <span class="dv">1</span>],</span>
-<span id="cb4-105"><a href="#cb4-105" aria-hidden="true" tabindex="-1"></a>      <span class="at">omega_s =</span> rep<span class="sc">$</span>proj_omega_s_A[, <span class="dv">1</span>],</span>
-<span id="cb4-106"><a href="#cb4-106" aria-hidden="true" tabindex="-1"></a>      <span class="at">zeta_s =</span> rep<span class="sc">$</span>proj_zeta_s_A[, <span class="dv">1</span>, <span class="dv">1</span>]</span>
-<span id="cb4-107"><a href="#cb4-107" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb4-108"><a href="#cb4-108" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Saved here so the code below can reuse this object instead of building and solving it again</span></span>
-<span id="cb4-109"><a href="#cb4-109" aria-hidden="true" tabindex="-1"></a>  <span class="fu">attr</span>(out, <span class="st">&quot;obj&quot;</span>) <span class="ot">&lt;-</span> obj</span>
-<span id="cb4-110"><a href="#cb4-110" aria-hidden="true" tabindex="-1"></a>  out</span>
-<span id="cb4-111"><a href="#cb4-111" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb4-112"><a href="#cb4-112" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-113"><a href="#cb4-113" aria-hidden="true" tabindex="-1"></a>combine_eta <span class="ot">&lt;-</span> <span class="cf">function</span>(components, <span class="at">index_sc_val =</span> <span class="cn">NULL</span>) {</span>
-<span id="cb4-114"><a href="#cb4-114" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">is.null</span>(index_sc_val)) index_sc_val <span class="ot">&lt;-</span> components<span class="sc">$</span>index_sc</span>
-<span id="cb4-115"><a href="#cb4-115" aria-hidden="true" tabindex="-1"></a>  components <span class="sc">|&gt;</span></span>
-<span id="cb4-116"><a href="#cb4-116" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(</span>
-<span id="cb4-117"><a href="#cb4-117" aria-hidden="true" tabindex="-1"></a>      <span class="at">index_sc =</span> index_sc_val,</span>
-<span id="cb4-118"><a href="#cb4-118" aria-hidden="true" tabindex="-1"></a>      <span class="co"># Note spatiotemporal random effects are omitted</span></span>
-<span id="cb4-119"><a href="#cb4-119" aria-hidden="true" tabindex="-1"></a>      <span class="at">eta =</span> <span class="fu">as.vector</span>(eta_fixed <span class="sc">+</span> omega_s <span class="sc">+</span> zeta_s <span class="sc">*</span> index_sc_val),</span>
-<span id="cb4-120"><a href="#cb4-120" aria-hidden="true" tabindex="-1"></a>      <span class="at">est =</span> <span class="fu">exp</span>(eta)</span>
-<span id="cb4-121"><a href="#cb4-121" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb4-122"><a href="#cb4-122" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb4-123"><a href="#cb4-123" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-124"><a href="#cb4-124" aria-hidden="true" tabindex="-1"></a><span class="co"># For the simulation-based uncertainty on occupancy transitions (net/gain/loss/turnover), </span></span>
-<span id="cb4-125"><a href="#cb4-125" aria-hidden="true" tabindex="-1"></a><span class="co"># mirror what predict.sdmTMB(nsim &gt; 0) does.</span></span>
-<span id="cb4-126"><a href="#cb4-126" aria-hidden="true" tabindex="-1"></a><span class="co"># Draw the joint (fixed + random effect) parameter vector from the joint precision,</span></span>
-<span id="cb4-127"><a href="#cb4-127" aria-hidden="true" tabindex="-1"></a><span class="co"># then report() each draw. comp_median/comp_env_low/comp_env_high share identical fitted</span></span>
-<span id="cb4-128"><a href="#cb4-128" aria-hidden="true" tabindex="-1"></a><span class="co"># parameters (only their proj_* projection matrices differ across newdata grids), so t_draws is</span></span>
-<span id="cb4-129"><a href="#cb4-129" aria-hidden="true" tabindex="-1"></a><span class="co"># drawn once per group and reported through all three objects.</span></span>
-<span id="cb4-130"><a href="#cb4-130" aria-hidden="true" tabindex="-1"></a>n_sims <span class="ot">&lt;-</span> <span class="dv">500</span></span>
-<span id="cb4-131"><a href="#cb4-131" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-132"><a href="#cb4-132" aria-hidden="true" tabindex="-1"></a><span class="co"># This function gets the linear predictor omitting spatiotemporal random effects</span></span>
-<span id="cb4-133"><a href="#cb4-133" aria-hidden="true" tabindex="-1"></a>eta_from_report <span class="ot">&lt;-</span> <span class="cf">function</span>(rep, index_sc_val) {</span>
-<span id="cb4-134"><a href="#cb4-134" aria-hidden="true" tabindex="-1"></a>  <span class="fu">as.vector</span>(rep<span class="sc">$</span>proj_fe[, <span class="dv">1</span>] <span class="sc">+</span> rep<span class="sc">$</span>proj_omega_s_A[, <span class="dv">1</span>] <span class="sc">+</span> rep<span class="sc">$</span>proj_zeta_s_A[, <span class="dv">1</span>, <span class="dv">1</span>] <span class="sc">*</span> index_sc_val)</span>
-<span id="cb4-135"><a href="#cb4-135" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb4-136"><a href="#cb4-136" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-137"><a href="#cb4-137" aria-hidden="true" tabindex="-1"></a><span class="co"># Occupancy threshold: the density at the edge of the smallest set of cells that holds occ_prop of the total biomass (cells sorted from highest to lowest density)</span></span>
-<span id="cb4-138"><a href="#cb4-138" aria-hidden="true" tabindex="-1"></a>occ_prop <span class="ot">&lt;-</span> <span class="fl">0.9</span></span>
-<span id="cb4-139"><a href="#cb4-139" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-140"><a href="#cb4-140" aria-hidden="true" tabindex="-1"></a>cumbio_thresh <span class="ot">&lt;-</span> <span class="cf">function</span>(est, prop) {</span>
-<span id="cb4-141"><a href="#cb4-141" aria-hidden="true" tabindex="-1"></a>  est_sorted <span class="ot">&lt;-</span> <span class="fu">sort</span>(est, <span class="at">decreasing =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb4-142"><a href="#cb4-142" aria-hidden="true" tabindex="-1"></a>  est_sorted[<span class="fu">which</span>(<span class="fu">cumsum</span>(est_sorted) <span class="sc">&gt;=</span> prop <span class="sc">*</span> <span class="fu">sum</span>(est_sorted))[<span class="dv">1</span>]]</span>
-<span id="cb4-143"><a href="#cb4-143" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb4-144"><a href="#cb4-144" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-145"><a href="#cb4-145" aria-hidden="true" tabindex="-1"></a><span class="co"># Reduces one occupied/not-occupied comparison to summaries, so the 500 gridded predictions are not stored</span></span>
-<span id="cb4-146"><a href="#cb4-146" aria-hidden="true" tabindex="-1"></a>occ_delta <span class="ot">&lt;-</span> <span class="cf">function</span>(occ_from, occ_to) {</span>
-<span id="cb4-147"><a href="#cb4-147" aria-hidden="true" tabindex="-1"></a>  n_core <span class="ot">&lt;-</span> <span class="fu">sum</span>(occ_from <span class="sc">&amp;</span> occ_to)</span>
-<span id="cb4-148"><a href="#cb4-148" aria-hidden="true" tabindex="-1"></a>  n_gain <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="sc">!</span>occ_from <span class="sc">&amp;</span> occ_to)</span>
-<span id="cb4-149"><a href="#cb4-149" aria-hidden="true" tabindex="-1"></a>  n_loss <span class="ot">&lt;-</span> <span class="fu">sum</span>(occ_from <span class="sc">&amp;</span> <span class="sc">!</span>occ_to)</span>
-<span id="cb4-150"><a href="#cb4-150" aria-hidden="true" tabindex="-1"></a>  from_area <span class="ot">&lt;-</span> n_core <span class="sc">+</span> n_loss</span>
-<span id="cb4-151"><a href="#cb4-151" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(</span>
-<span id="cb4-152"><a href="#cb4-152" aria-hidden="true" tabindex="-1"></a>    <span class="at">gain =</span> <span class="dv">100</span> <span class="sc">*</span> n_gain <span class="sc">/</span> from_area,</span>
-<span id="cb4-153"><a href="#cb4-153" aria-hidden="true" tabindex="-1"></a>    <span class="at">loss =</span> <span class="dv">100</span> <span class="sc">*</span> n_loss <span class="sc">/</span> from_area,</span>
-<span id="cb4-154"><a href="#cb4-154" aria-hidden="true" tabindex="-1"></a>    <span class="at">net =</span> <span class="dv">100</span> <span class="sc">*</span> (n_gain <span class="sc">-</span> n_loss) <span class="sc">/</span> from_area,</span>
-<span id="cb4-155"><a href="#cb4-155" aria-hidden="true" tabindex="-1"></a>    <span class="at">turnover =</span> <span class="dv">100</span> <span class="sc">*</span> (n_gain <span class="sc">+</span> n_loss) <span class="sc">/</span> n_core</span>
-<span id="cb4-156"><a href="#cb4-156" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb4-157"><a href="#cb4-157" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb4-158"><a href="#cb4-158" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-159"><a href="#cb4-159" aria-hidden="true" tabindex="-1"></a>pred_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
-<span id="cb4-160"><a href="#cb4-160" aria-hidden="true" tabindex="-1"></a>pred_grid_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
-<span id="cb4-161"><a href="#cb4-161" aria-hidden="true" tabindex="-1"></a>res_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
-<span id="cb4-162"><a href="#cb4-162" aria-hidden="true" tabindex="-1"></a>coef_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
-<span id="cb4-163"><a href="#cb4-163" aria-hidden="true" tabindex="-1"></a>scenario_pred_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
-<span id="cb4-164"><a href="#cb4-164" aria-hidden="true" tabindex="-1"></a>occupancy_sims_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
-<span id="cb4-165"><a href="#cb4-165" aria-hidden="true" tabindex="-1"></a>eao_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
-<span id="cb4-166"><a href="#cb4-166" aria-hidden="true" tabindex="-1"></a>index_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
-<span id="cb4-167"><a href="#cb4-167" aria-hidden="true" tabindex="-1"></a>san_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
-<span id="cb4-168"><a href="#cb4-168" aria-hidden="true" tabindex="-1"></a>profile_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
-<span id="cb4-169"><a href="#cb4-169" aria-hidden="true" tabindex="-1"></a>breakpt_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
-<span id="cb4-170"><a href="#cb4-170" aria-hidden="true" tabindex="-1"></a>mix_weight_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
-<span id="cb4-171"><a href="#cb4-171" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-172"><a href="#cb4-172" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="fu">unique</span>(d<span class="sc">$</span>group)) {</span>
-<span id="cb4-173"><a href="#cb4-173" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Seed per group so residual simulations and parameter draws are reproducible, also when running a single group</span></span>
-<span id="cb4-174"><a href="#cb4-174" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set.seed</span>(<span class="dv">99</span>)</span>
-<span id="cb4-175"><a href="#cb4-175" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-176"><a href="#cb4-176" aria-hidden="true" tabindex="-1"></a>  dd <span class="ot">&lt;-</span> d <span class="sc">|&gt;</span> <span class="fu">filter</span>(group <span class="sc">==</span> i)</span>
-<span id="cb4-177"><a href="#cb4-177" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-178"><a href="#cb4-178" aria-hidden="true" tabindex="-1"></a>  mesh <span class="ot">&lt;-</span> <span class="fu">make_mesh</span>(dd, <span class="at">xy_cols =</span> <span class="fu">c</span>(<span class="st">&quot;X&quot;</span>, <span class="st">&quot;Y&quot;</span>), <span class="at">cutoff =</span> <span class="dv">15</span>)</span>
-<span id="cb4-179"><a href="#cb4-179" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-180"><a href="#cb4-180" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>() <span class="sc">+</span></span>
-<span id="cb4-181"><a href="#cb4-181" aria-hidden="true" tabindex="-1"></a>    inlabru<span class="sc">::</span><span class="fu">gg</span>(mesh<span class="sc">$</span>mesh) <span class="sc">+</span></span>
-<span id="cb4-182"><a href="#cb4-182" aria-hidden="true" tabindex="-1"></a>    <span class="fu">coord_fixed</span>() <span class="sc">+</span></span>
-<span id="cb4-183"><a href="#cb4-183" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_point</span>(<span class="fu">aes</span>(X, Y), <span class="at">data =</span> d, <span class="at">alpha =</span> <span class="fl">0.2</span>, <span class="at">size =</span> <span class="fl">0.5</span>) <span class="sc">+</span></span>
-<span id="cb4-184"><a href="#cb4-184" aria-hidden="true" tabindex="-1"></a>    <span class="fu">annotate</span>(<span class="st">&quot;text&quot;</span>,</span>
-<span id="cb4-185"><a href="#cb4-185" aria-hidden="true" tabindex="-1"></a>      <span class="at">label =</span> <span class="fu">paste</span>(<span class="fu">str_to_sentence</span>(<span class="fu">unique</span>(dd<span class="sc">$</span>life_stage)), <span class="fu">unique</span>(dd<span class="sc">$</span>common_name)),</span>
-<span id="cb4-186"><a href="#cb4-186" aria-hidden="true" tabindex="-1"></a>      <span class="at">x =</span> <span class="sc">-</span><span class="cn">Inf</span>, <span class="at">y =</span> <span class="cn">Inf</span>, <span class="at">vjust =</span> <span class="fl">1.5</span>, <span class="at">hjust =</span> <span class="sc">-</span><span class="fl">0.1</span>,</span>
-<span id="cb4-187"><a href="#cb4-187" aria-hidden="true" tabindex="-1"></a>      <span class="at">color =</span> <span class="st">&quot;gray40&quot;</span>, <span class="at">size =</span> <span class="dv">4</span></span>
-<span id="cb4-188"><a href="#cb4-188" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">+</span></span>
-<span id="cb4-189"><a href="#cb4-189" aria-hidden="true" tabindex="-1"></a>    <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;Easting (km)&quot;</span>, <span class="at">y =</span> <span class="st">&quot;Northing (km)&quot;</span>)</span>
-<span id="cb4-190"><a href="#cb4-190" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-191"><a href="#cb4-191" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggsave</span>(<span class="fu">paste0</span>(home, <span class="fu">paste0</span>(<span class="st">&quot;/figures/supp/mesh_&quot;</span>, i, <span class="st">&quot;.pdf&quot;</span>)), <span class="at">width =</span> <span class="dv">14</span>, <span class="at">height =</span> <span class="dv">14</span>, <span class="at">units =</span> <span class="st">&quot;cm&quot;</span>)</span>
-<span id="cb4-192"><a href="#cb4-192" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-193"><a href="#cb4-193" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Fit the AIC-selected model, estimate a biomass index, refit with index as SVC</span></span>
-<span id="cb4-194"><a href="#cb4-194" aria-hidden="true" tabindex="-1"></a>  bundle <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="fu">paste0</span>(home, <span class="st">&quot;/output/model01_&quot;</span>, i, <span class="st">&quot;.rds&quot;</span>))</span>
-<span id="cb4-195"><a href="#cb4-195" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-196"><a href="#cb4-196" aria-hidden="true" tabindex="-1"></a>  m_base <span class="ot">&lt;-</span> <span class="fu">fit_one</span>(bundle<span class="sc">$</span>rhs, bundle<span class="sc">$</span>priors, dd, mesh)</span>
-<span id="cb4-197"><a href="#cb4-197" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-198"><a href="#cb4-198" aria-hidden="true" tabindex="-1"></a>  ind <span class="ot">&lt;-</span> <span class="fu">get_index</span>(m_base,</span>
-<span id="cb4-199"><a href="#cb4-199" aria-hidden="true" tabindex="-1"></a>    <span class="at">newdata =</span> pred_grid <span class="sc">|&gt;</span> <span class="fu">filter</span>(quarter <span class="sc">==</span> <span class="dv">4</span>),</span>
-<span id="cb4-200"><a href="#cb4-200" aria-hidden="true" tabindex="-1"></a>    <span class="at">area =</span> <span class="dv">3</span> <span class="sc">*</span> <span class="dv">3</span></span>
-<span id="cb4-201"><a href="#cb4-201" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb4-202"><a href="#cb4-202" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Scale instead of just center to make sd of SVC comparable to the scaled fixed effects</span></span>
-<span id="cb4-203"><a href="#cb4-203" aria-hidden="true" tabindex="-1"></a>  ind <span class="ot">&lt;-</span> ind <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">index_sc =</span> <span class="fu">as.vector</span>(<span class="fu">scale</span>(log_est)))</span>
-<span id="cb4-204"><a href="#cb4-204" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-205"><a href="#cb4-205" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Add index to data and prediction grid</span></span>
-<span id="cb4-206"><a href="#cb4-206" aria-hidden="true" tabindex="-1"></a>  dd_index <span class="ot">&lt;-</span> dd <span class="sc">|&gt;</span> <span class="fu">left_join</span>(ind <span class="sc">|&gt;</span> dplyr<span class="sc">::</span><span class="fu">select</span>(year, index_sc), <span class="at">by =</span> <span class="st">&quot;year&quot;</span>)</span>
-<span id="cb4-207"><a href="#cb4-207" aria-hidden="true" tabindex="-1"></a>  pred_grid_i <span class="ot">&lt;-</span> pred_grid <span class="sc">|&gt;</span> <span class="fu">left_join</span>(ind <span class="sc">|&gt;</span> dplyr<span class="sc">::</span><span class="fu">select</span>(year, index_sc), <span class="at">by =</span> <span class="st">&quot;year&quot;</span>)</span>
-<span id="cb4-208"><a href="#cb4-208" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-209"><a href="#cb4-209" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Refit model with scaled index as SVC</span></span>
-<span id="cb4-210"><a href="#cb4-210" aria-hidden="true" tabindex="-1"></a>  m <span class="ot">&lt;-</span> <span class="fu">fit_one</span>(bundle<span class="sc">$</span>rhs, bundle<span class="sc">$</span>priors, dd_index, mesh,</span>
-<span id="cb4-211"><a href="#cb4-211" aria-hidden="true" tabindex="-1"></a>    <span class="at">spatial_varying =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> index_sc</span>
-<span id="cb4-212"><a href="#cb4-212" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb4-213"><a href="#cb4-213" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-214"><a href="#cb4-214" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Convergence checks for both the base model (used for the index) and the SVC model</span></span>
-<span id="cb4-215"><a href="#cb4-215" aria-hidden="true" tabindex="-1"></a>  san_list[[i]] <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(</span>
-<span id="cb4-216"><a href="#cb4-216" aria-hidden="true" tabindex="-1"></a>    <span class="fu">as_tibble</span>(<span class="fu">sanity</span>(m_base, <span class="at">silent =</span> <span class="cn">TRUE</span>)) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> <span class="st">&quot;m_base&quot;</span>),</span>
-<span id="cb4-217"><a href="#cb4-217" aria-hidden="true" tabindex="-1"></a>    <span class="fu">as_tibble</span>(<span class="fu">sanity</span>(m, <span class="at">silent =</span> <span class="cn">TRUE</span>)) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> <span class="st">&quot;m&quot;</span>)</span>
-<span id="cb4-218"><a href="#cb4-218" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
-<span id="cb4-219"><a href="#cb4-219" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
-<span id="cb4-220"><a href="#cb4-220" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-221"><a href="#cb4-221" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Plot residuals</span></span>
-<span id="cb4-222"><a href="#cb4-222" aria-hidden="true" tabindex="-1"></a>  res <span class="ot">&lt;-</span> <span class="fu">simulate</span>(m, <span class="at">nsim =</span> <span class="dv">300</span>, <span class="at">type =</span> <span class="st">&quot;mle-mvn&quot;</span>) <span class="sc">|&gt;</span></span>
-<span id="cb4-223"><a href="#cb4-223" aria-hidden="true" tabindex="-1"></a>    <span class="fu">dharma_residuals</span>(m, <span class="at">plot =</span> <span class="cn">FALSE</span>) <span class="sc">|&gt;</span></span>
-<span id="cb4-224"><a href="#cb4-224" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
-<span id="cb4-225"><a href="#cb4-225" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-226"><a href="#cb4-226" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Store residuals</span></span>
-<span id="cb4-227"><a href="#cb4-227" aria-hidden="true" tabindex="-1"></a>  res_list[[i]] <span class="ot">&lt;-</span> res</span>
-<span id="cb4-228"><a href="#cb4-228" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-229"><a href="#cb4-229" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Breakpoint profiles and estimates of the base and SVC models</span></span>
-<span id="cb4-230"><a href="#cb4-230" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(m<span class="sc">$</span>breakpt_profile)) {</span>
-<span id="cb4-231"><a href="#cb4-231" aria-hidden="true" tabindex="-1"></a>    profile_list[[i]] <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(</span>
-<span id="cb4-232"><a href="#cb4-232" aria-hidden="true" tabindex="-1"></a>      m_base<span class="sc">$</span>breakpt_profile<span class="sc">$</span>profile <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> <span class="st">&quot;m_base&quot;</span>),</span>
-<span id="cb4-233"><a href="#cb4-233" aria-hidden="true" tabindex="-1"></a>      m<span class="sc">$</span>breakpt_profile<span class="sc">$</span>profile <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> <span class="st">&quot;m&quot;</span>)</span>
-<span id="cb4-234"><a href="#cb4-234" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">|&gt;</span></span>
-<span id="cb4-235"><a href="#cb4-235" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
-<span id="cb4-236"><a href="#cb4-236" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-237"><a href="#cb4-237" aria-hidden="true" tabindex="-1"></a>    breakpt_list[[i]] <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(</span>
-<span id="cb4-238"><a href="#cb4-238" aria-hidden="true" tabindex="-1"></a>      m_base<span class="sc">$</span>breakpt_profile<span class="sc">$</span>estimate <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> <span class="st">&quot;m_base&quot;</span>),</span>
-<span id="cb4-239"><a href="#cb4-239" aria-hidden="true" tabindex="-1"></a>      m<span class="sc">$</span>breakpt_profile<span class="sc">$</span>estimate <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> <span class="st">&quot;m&quot;</span>)</span>
-<span id="cb4-240"><a href="#cb4-240" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">|&gt;</span></span>
-<span id="cb4-241"><a href="#cb4-241" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
-<span id="cb4-242"><a href="#cb4-242" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb4-243"><a href="#cb4-243" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-244"><a href="#cb4-244" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Extract coefficients. The breakpoint is fixed in the final fit, so its confidence interval is the profile likelihood interval</span></span>
-<span id="cb4-245"><a href="#cb4-245" aria-hidden="true" tabindex="-1"></a>  coef_list[[i]] <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(</span>
-<span id="cb4-246"><a href="#cb4-246" aria-hidden="true" tabindex="-1"></a>    <span class="fu">tidy</span>(m) <span class="sc">|&gt;</span></span>
-<span id="cb4-247"><a href="#cb4-247" aria-hidden="true" tabindex="-1"></a>      <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">str_starts</span>(term, <span class="st">&quot;year_f&quot;</span>)) <span class="sc">|&gt;</span></span>
-<span id="cb4-248"><a href="#cb4-248" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(<span class="at">group =</span> i),</span>
-<span id="cb4-249"><a href="#cb4-249" aria-hidden="true" tabindex="-1"></a>    <span class="fu">tidy</span>(m, <span class="at">effects =</span> <span class="st">&quot;ran_pars&quot;</span>) <span class="sc">|&gt;</span></span>
-<span id="cb4-250"><a href="#cb4-250" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
-<span id="cb4-251"><a href="#cb4-251" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb4-252"><a href="#cb4-252" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-253"><a href="#cb4-253" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(m<span class="sc">$</span>breakpt_profile)) {</span>
-<span id="cb4-254"><a href="#cb4-254" aria-hidden="true" tabindex="-1"></a>    coef_list[[i]] <span class="ot">&lt;-</span> coef_list[[i]] <span class="sc">|&gt;</span></span>
-<span id="cb4-255"><a href="#cb4-255" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(</span>
-<span id="cb4-256"><a href="#cb4-256" aria-hidden="true" tabindex="-1"></a>        <span class="at">conf.low =</span> <span class="fu">if_else</span>(<span class="fu">str_ends</span>(term, <span class="st">&quot;-breakpt&quot;</span>), m<span class="sc">$</span>breakpt_profile<span class="sc">$</span>estimate<span class="sc">$</span>lwr, conf.low),</span>
-<span id="cb4-257"><a href="#cb4-257" aria-hidden="true" tabindex="-1"></a>        <span class="at">conf.high =</span> <span class="fu">if_else</span>(<span class="fu">str_ends</span>(term, <span class="st">&quot;-breakpt&quot;</span>), m<span class="sc">$</span>breakpt_profile<span class="sc">$</span>estimate<span class="sc">$</span>upr, conf.high)</span>
-<span id="cb4-258"><a href="#cb4-258" aria-hidden="true" tabindex="-1"></a>      )</span>
-<span id="cb4-259"><a href="#cb4-259" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb4-260"><a href="#cb4-260" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-261"><a href="#cb4-261" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Create prediction dfs for conditional effects, over the ranges plotted in 03. Oxygen is on a fine grid so the rounding of the breakpoint from averaging over breakpoints (below) is resolved in the plots</span></span>
-<span id="cb4-262"><a href="#cb4-262" aria-hidden="true" tabindex="-1"></a>  nd <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="fu">expand.grid</span>(</span>
-<span id="cb4-263"><a href="#cb4-263" aria-hidden="true" tabindex="-1"></a>    <span class="at">temp =</span> <span class="fu">seq</span>(<span class="dv">2</span>, <span class="dv">14</span>, <span class="at">length.out =</span> <span class="dv">25</span>),</span>
-<span id="cb4-264"><a href="#cb4-264" aria-hidden="true" tabindex="-1"></a>    <span class="at">oxy =</span> <span class="fu">seq</span>(<span class="dv">3</span>, <span class="dv">9</span>, <span class="at">length.out =</span> <span class="dv">150</span>),</span>
-<span id="cb4-265"><a href="#cb4-265" aria-hidden="true" tabindex="-1"></a>    <span class="at">month =</span> <span class="dv">11</span></span>
-<span id="cb4-266"><a href="#cb4-266" aria-hidden="true" tabindex="-1"></a>  )) <span class="sc">|&gt;</span></span>
-<span id="cb4-267"><a href="#cb4-267" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(</span>
-<span id="cb4-268"><a href="#cb4-268" aria-hidden="true" tabindex="-1"></a>      <span class="at">temp_sc =</span> (temp <span class="sc">-</span> <span class="fu">mean</span>(pred_grid<span class="sc">$</span>temp)) <span class="sc">/</span> <span class="fu">sd</span>(pred_grid<span class="sc">$</span>temp),</span>
-<span id="cb4-269"><a href="#cb4-269" aria-hidden="true" tabindex="-1"></a>      <span class="at">temp_sq =</span> temp_sc<span class="sc">^</span><span class="dv">2</span>,</span>
-<span id="cb4-270"><a href="#cb4-270" aria-hidden="true" tabindex="-1"></a>      <span class="at">oxy_sc =</span> (oxy <span class="sc">-</span> <span class="fu">mean</span>(pred_grid<span class="sc">$</span>oxy)) <span class="sc">/</span> <span class="fu">sd</span>(pred_grid<span class="sc">$</span>oxy),</span>
-<span id="cb4-271"><a href="#cb4-271" aria-hidden="true" tabindex="-1"></a>      <span class="at">year =</span> <span class="fu">min</span>(dd<span class="sc">$</span>year),</span>
-<span id="cb4-272"><a href="#cb4-272" aria-hidden="true" tabindex="-1"></a>      <span class="at">year_f =</span> <span class="fu">as.factor</span>(<span class="fu">min</span>(dd<span class="sc">$</span>year)),</span>
-<span id="cb4-273"><a href="#cb4-273" aria-hidden="true" tabindex="-1"></a>      <span class="at">month_f =</span> <span class="fu">as.factor</span>(month),</span>
-<span id="cb4-274"><a href="#cb4-274" aria-hidden="true" tabindex="-1"></a>      <span class="at">sal_sc =</span> <span class="dv">0</span>,</span>
-<span id="cb4-275"><a href="#cb4-275" aria-hidden="true" tabindex="-1"></a>      <span class="at">depth_sc =</span> <span class="dv">0</span>, <span class="at">depth_sq =</span> <span class="dv">0</span>,</span>
-<span id="cb4-276"><a href="#cb4-276" aria-hidden="true" tabindex="-1"></a>      <span class="at">index_sc =</span> <span class="dv">0</span>,</span>
-<span id="cb4-277"><a href="#cb4-277" aria-hidden="true" tabindex="-1"></a>      <span class="at">X =</span> <span class="fu">mean</span>(dd<span class="sc">$</span>X),</span>
-<span id="cb4-278"><a href="#cb4-278" aria-hidden="true" tabindex="-1"></a>      <span class="at">Y =</span> <span class="fu">mean</span>(dd<span class="sc">$</span>Y),</span>
-<span id="cb4-279"><a href="#cb4-279" aria-hidden="true" tabindex="-1"></a>      <span class="at">group =</span> i</span>
-<span id="cb4-280"><a href="#cb4-280" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb4-281"><a href="#cb4-281" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-282"><a href="#cb4-282" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Predict</span></span>
-<span id="cb4-283"><a href="#cb4-283" aria-hidden="true" tabindex="-1"></a>  pred <span class="ot">&lt;-</span> <span class="fu">predict</span>(m, <span class="at">newdata =</span> nd, <span class="at">re_form =</span> <span class="cn">NA</span>, <span class="at">re_form_iid =</span> <span class="cn">NA</span>, <span class="at">se_fit =</span> <span class="cn">TRUE</span>) <span class="sc">|&gt;</span></span>
-<span id="cb4-284"><a href="#cb4-284" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(</span>
-<span id="cb4-285"><a href="#cb4-285" aria-hidden="true" tabindex="-1"></a>      <span class="at">est =</span> <span class="fu">as.numeric</span>(est),</span>
-<span id="cb4-286"><a href="#cb4-286" aria-hidden="true" tabindex="-1"></a>      <span class="at">est_se =</span> <span class="fu">as.numeric</span>(est_se)</span>
-<span id="cb4-287"><a href="#cb4-287" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb4-288"><a href="#cb4-288" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-289"><a href="#cb4-289" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Add predictions that include uncertainty in the breakpoint (see mix_predict() above)</span></span>
-<span id="cb4-290"><a href="#cb4-290" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(m<span class="sc">$</span>breakpt_profile)) {</span>
-<span id="cb4-291"><a href="#cb4-291" aria-hidden="true" tabindex="-1"></a>    prof <span class="ot">&lt;-</span> m<span class="sc">$</span>breakpt_profile<span class="sc">$</span>profile <span class="sc">|&gt;</span></span>
-<span id="cb4-292"><a href="#cb4-292" aria-hidden="true" tabindex="-1"></a>      <span class="fu">filter</span>(convergence <span class="sc">==</span> <span class="dv">0</span>) <span class="sc">|&gt;</span></span>
-<span id="cb4-293"><a href="#cb4-293" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(<span class="at">dnll =</span> nll <span class="sc">-</span> <span class="fu">min</span>(nll))</span>
-<span id="cb4-294"><a href="#cb4-294" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-295"><a href="#cb4-295" aria-hidden="true" tabindex="-1"></a>    cuts <span class="ot">&lt;-</span> <span class="fu">seq</span>(<span class="fu">crossing</span>(prof, <span class="st">&quot;lower&quot;</span>), <span class="fu">crossing</span>(prof, <span class="st">&quot;upper&quot;</span>), <span class="at">length.out =</span> n_cuts)</span>
-<span id="cb4-296"><a href="#cb4-296" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-297"><a href="#cb4-297" aria-hidden="true" tabindex="-1"></a>    start <span class="ot">&lt;-</span> m<span class="sc">$</span>tmb_obj<span class="sc">$</span>env<span class="sc">$</span><span class="fu">parList</span>() <span class="co"># start from the best fit</span></span>
-<span id="cb4-298"><a href="#cb4-298" aria-hidden="true" tabindex="-1"></a>    fits <span class="ot">&lt;-</span> <span class="fu">lapply</span>(cuts, \(ct) <span class="fu">fit_at_cut</span>(bundle<span class="sc">$</span>rhs, dd_index, mesh, start, ct, <span class="at">spatial_varying =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> index_sc))</span>
-<span id="cb4-299"><a href="#cb4-299" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-300"><a href="#cb4-300" aria-hidden="true" tabindex="-1"></a>    nll <span class="ot">&lt;-</span> <span class="fu">map_dbl</span>(fits, \(f) f<span class="sc">$</span>model<span class="sc">$</span>objective)</span>
-<span id="cb4-301"><a href="#cb4-301" aria-hidden="true" tabindex="-1"></a>    w <span class="ot">&lt;-</span> <span class="fu">exp</span>(<span class="fu">min</span>(nll) <span class="sc">-</span> nll)</span>
-<span id="cb4-302"><a href="#cb4-302" aria-hidden="true" tabindex="-1"></a>    w <span class="ot">&lt;-</span> w <span class="sc">/</span> <span class="fu">sum</span>(w)</span>
-<span id="cb4-303"><a href="#cb4-303" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-304"><a href="#cb4-304" aria-hidden="true" tabindex="-1"></a>    <span class="co"># The end weights should be small; if not, the range of breakpoints should be extended</span></span>
+<span id="cb4-90"><a href="#cb4-90" aria-hidden="true" tabindex="-1"></a>  obj <span class="ot">&lt;-</span> <span class="fu">predict</span>(m, <span class="at">newdata =</span> newdata, <span class="at">return_tmb_object =</span> <span class="cn">TRUE</span>)<span class="sc">$</span>obj</span>
+<span id="cb4-91"><a href="#cb4-91" aria-hidden="true" tabindex="-1"></a>  par <span class="ot">&lt;-</span> m<span class="sc">$</span>last.par.best</span>
+<span id="cb4-92"><a href="#cb4-92" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-93"><a href="#cb4-93" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (neutralize_year) {</span>
+<span id="cb4-94"><a href="#cb4-94" aria-hidden="true" tabindex="-1"></a>    n_year_terms <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="fu">str_starts</span>(<span class="fu">tidy</span>(m)<span class="sc">$</span>term, <span class="st">&quot;year_f&quot;</span>))</span>
+<span id="cb4-95"><a href="#cb4-95" aria-hidden="true" tabindex="-1"></a>    b_idx <span class="ot">&lt;-</span> <span class="fu">which</span>(<span class="fu">names</span>(par) <span class="sc">==</span> <span class="st">&quot;b_j&quot;</span>)[<span class="fu">seq_len</span>(n_year_terms)]</span>
+<span id="cb4-96"><a href="#cb4-96" aria-hidden="true" tabindex="-1"></a>    par[b_idx] <span class="ot">&lt;-</span> <span class="fu">mean</span>(par[b_idx])</span>
+<span id="cb4-97"><a href="#cb4-97" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb4-98"><a href="#cb4-98" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-99"><a href="#cb4-99" aria-hidden="true" tabindex="-1"></a>  rep <span class="ot">&lt;-</span> obj<span class="sc">$</span><span class="fu">report</span>(par)</span>
+<span id="cb4-100"><a href="#cb4-100" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Note spatiotemporal random effects are omitted</span></span>
+<span id="cb4-101"><a href="#cb4-101" aria-hidden="true" tabindex="-1"></a>  out <span class="ot">&lt;-</span> newdata <span class="sc">|&gt;</span></span>
+<span id="cb4-102"><a href="#cb4-102" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(</span>
+<span id="cb4-103"><a href="#cb4-103" aria-hidden="true" tabindex="-1"></a>      <span class="at">eta_fixed =</span> rep<span class="sc">$</span>proj_fe[, <span class="dv">1</span>],</span>
+<span id="cb4-104"><a href="#cb4-104" aria-hidden="true" tabindex="-1"></a>      <span class="at">omega_s =</span> rep<span class="sc">$</span>proj_omega_s_A[, <span class="dv">1</span>],</span>
+<span id="cb4-105"><a href="#cb4-105" aria-hidden="true" tabindex="-1"></a>      <span class="at">zeta_s =</span> rep<span class="sc">$</span>proj_zeta_s_A[, <span class="dv">1</span>, <span class="dv">1</span>]</span>
+<span id="cb4-106"><a href="#cb4-106" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb4-107"><a href="#cb4-107" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Saved here so the code below can reuse this object instead of building and solving it again</span></span>
+<span id="cb4-108"><a href="#cb4-108" aria-hidden="true" tabindex="-1"></a>  <span class="fu">attr</span>(out, <span class="st">&quot;obj&quot;</span>) <span class="ot">&lt;-</span> obj</span>
+<span id="cb4-109"><a href="#cb4-109" aria-hidden="true" tabindex="-1"></a>  out</span>
+<span id="cb4-110"><a href="#cb4-110" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-111"><a href="#cb4-111" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-112"><a href="#cb4-112" aria-hidden="true" tabindex="-1"></a>combine_eta <span class="ot">&lt;-</span> <span class="cf">function</span>(components, <span class="at">index_sc_val =</span> <span class="cn">NULL</span>) {</span>
+<span id="cb4-113"><a href="#cb4-113" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">is.null</span>(index_sc_val)) index_sc_val <span class="ot">&lt;-</span> components<span class="sc">$</span>index_sc</span>
+<span id="cb4-114"><a href="#cb4-114" aria-hidden="true" tabindex="-1"></a>  components <span class="sc">|&gt;</span></span>
+<span id="cb4-115"><a href="#cb4-115" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(</span>
+<span id="cb4-116"><a href="#cb4-116" aria-hidden="true" tabindex="-1"></a>      <span class="at">index_sc =</span> index_sc_val,</span>
+<span id="cb4-117"><a href="#cb4-117" aria-hidden="true" tabindex="-1"></a>      <span class="co"># Note spatiotemporal random effects are omitted</span></span>
+<span id="cb4-118"><a href="#cb4-118" aria-hidden="true" tabindex="-1"></a>      <span class="at">eta =</span> <span class="fu">as.vector</span>(eta_fixed <span class="sc">+</span> omega_s <span class="sc">+</span> zeta_s <span class="sc">*</span> index_sc_val),</span>
+<span id="cb4-119"><a href="#cb4-119" aria-hidden="true" tabindex="-1"></a>      <span class="at">est =</span> <span class="fu">exp</span>(eta)</span>
+<span id="cb4-120"><a href="#cb4-120" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb4-121"><a href="#cb4-121" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-122"><a href="#cb4-122" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-123"><a href="#cb4-123" aria-hidden="true" tabindex="-1"></a><span class="co"># For the simulation-based uncertainty on occupancy transitions (net/gain/loss/turnover), </span></span>
+<span id="cb4-124"><a href="#cb4-124" aria-hidden="true" tabindex="-1"></a><span class="co"># mirror what predict.sdmTMB(nsim &gt; 0) does.</span></span>
+<span id="cb4-125"><a href="#cb4-125" aria-hidden="true" tabindex="-1"></a><span class="co"># Draw the joint (fixed + random effect) parameter vector from the joint precision,</span></span>
+<span id="cb4-126"><a href="#cb4-126" aria-hidden="true" tabindex="-1"></a><span class="co"># then report() each draw. comp_median/comp_env_low/comp_env_high share identical fitted</span></span>
+<span id="cb4-127"><a href="#cb4-127" aria-hidden="true" tabindex="-1"></a><span class="co"># parameters (only their proj_* projection matrices differ across newdata grids), so t_draws is</span></span>
+<span id="cb4-128"><a href="#cb4-128" aria-hidden="true" tabindex="-1"></a><span class="co"># drawn once per group and reported through all three objects.</span></span>
+<span id="cb4-129"><a href="#cb4-129" aria-hidden="true" tabindex="-1"></a>n_sims <span class="ot">&lt;-</span> <span class="dv">500</span></span>
+<span id="cb4-130"><a href="#cb4-130" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-131"><a href="#cb4-131" aria-hidden="true" tabindex="-1"></a><span class="co"># This function gets the linear predictor omitting spatiotemporal random effects</span></span>
+<span id="cb4-132"><a href="#cb4-132" aria-hidden="true" tabindex="-1"></a>eta_from_report <span class="ot">&lt;-</span> <span class="cf">function</span>(rep, index_sc_val) {</span>
+<span id="cb4-133"><a href="#cb4-133" aria-hidden="true" tabindex="-1"></a>  <span class="fu">as.vector</span>(rep<span class="sc">$</span>proj_fe[, <span class="dv">1</span>] <span class="sc">+</span> rep<span class="sc">$</span>proj_omega_s_A[, <span class="dv">1</span>] <span class="sc">+</span> rep<span class="sc">$</span>proj_zeta_s_A[, <span class="dv">1</span>, <span class="dv">1</span>] <span class="sc">*</span> index_sc_val)</span>
+<span id="cb4-134"><a href="#cb4-134" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-135"><a href="#cb4-135" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-136"><a href="#cb4-136" aria-hidden="true" tabindex="-1"></a><span class="co"># Occupancy threshold, defined as the density at the edge of the smallest set of cells that holds &quot;occ_prop&quot; of the total biomass (cells sorted from highest to lowest density)</span></span>
+<span id="cb4-137"><a href="#cb4-137" aria-hidden="true" tabindex="-1"></a>occ_prop <span class="ot">&lt;-</span> <span class="fl">0.9</span></span>
+<span id="cb4-138"><a href="#cb4-138" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-139"><a href="#cb4-139" aria-hidden="true" tabindex="-1"></a>cumbio_thresh <span class="ot">&lt;-</span> <span class="cf">function</span>(est, prop) {</span>
+<span id="cb4-140"><a href="#cb4-140" aria-hidden="true" tabindex="-1"></a>  est_sorted <span class="ot">&lt;-</span> <span class="fu">sort</span>(est, <span class="at">decreasing =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb4-141"><a href="#cb4-141" aria-hidden="true" tabindex="-1"></a>  est_sorted[<span class="fu">which</span>(<span class="fu">cumsum</span>(est_sorted) <span class="sc">&gt;=</span> prop <span class="sc">*</span> <span class="fu">sum</span>(est_sorted))[<span class="dv">1</span>]]</span>
+<span id="cb4-142"><a href="#cb4-142" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-143"><a href="#cb4-143" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-144"><a href="#cb4-144" aria-hidden="true" tabindex="-1"></a><span class="co"># Reduces one occupied/not-occupied comparison to summaries, so the 500 gridded predictions are not stored</span></span>
+<span id="cb4-145"><a href="#cb4-145" aria-hidden="true" tabindex="-1"></a>occ_delta <span class="ot">&lt;-</span> <span class="cf">function</span>(occ_from, occ_to) {</span>
+<span id="cb4-146"><a href="#cb4-146" aria-hidden="true" tabindex="-1"></a>  n_core <span class="ot">&lt;-</span> <span class="fu">sum</span>(occ_from <span class="sc">&amp;</span> occ_to)</span>
+<span id="cb4-147"><a href="#cb4-147" aria-hidden="true" tabindex="-1"></a>  n_gain <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="sc">!</span>occ_from <span class="sc">&amp;</span> occ_to)</span>
+<span id="cb4-148"><a href="#cb4-148" aria-hidden="true" tabindex="-1"></a>  n_loss <span class="ot">&lt;-</span> <span class="fu">sum</span>(occ_from <span class="sc">&amp;</span> <span class="sc">!</span>occ_to)</span>
+<span id="cb4-149"><a href="#cb4-149" aria-hidden="true" tabindex="-1"></a>  from_area <span class="ot">&lt;-</span> n_core <span class="sc">+</span> n_loss</span>
+<span id="cb4-150"><a href="#cb4-150" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(</span>
+<span id="cb4-151"><a href="#cb4-151" aria-hidden="true" tabindex="-1"></a>    <span class="at">gain =</span> <span class="dv">100</span> <span class="sc">*</span> n_gain <span class="sc">/</span> from_area,</span>
+<span id="cb4-152"><a href="#cb4-152" aria-hidden="true" tabindex="-1"></a>    <span class="at">loss =</span> <span class="dv">100</span> <span class="sc">*</span> n_loss <span class="sc">/</span> from_area,</span>
+<span id="cb4-153"><a href="#cb4-153" aria-hidden="true" tabindex="-1"></a>    <span class="at">net =</span> <span class="dv">100</span> <span class="sc">*</span> (n_gain <span class="sc">-</span> n_loss) <span class="sc">/</span> from_area,</span>
+<span id="cb4-154"><a href="#cb4-154" aria-hidden="true" tabindex="-1"></a>    <span class="at">turnover =</span> <span class="dv">100</span> <span class="sc">*</span> (n_gain <span class="sc">+</span> n_loss) <span class="sc">/</span> n_core</span>
+<span id="cb4-155"><a href="#cb4-155" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb4-156"><a href="#cb4-156" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-157"><a href="#cb4-157" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-158"><a href="#cb4-158" aria-hidden="true" tabindex="-1"></a>pred_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
+<span id="cb4-159"><a href="#cb4-159" aria-hidden="true" tabindex="-1"></a>pred_grid_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
+<span id="cb4-160"><a href="#cb4-160" aria-hidden="true" tabindex="-1"></a>res_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
+<span id="cb4-161"><a href="#cb4-161" aria-hidden="true" tabindex="-1"></a>coef_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
+<span id="cb4-162"><a href="#cb4-162" aria-hidden="true" tabindex="-1"></a>scenario_pred_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
+<span id="cb4-163"><a href="#cb4-163" aria-hidden="true" tabindex="-1"></a>occupancy_sims_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
+<span id="cb4-164"><a href="#cb4-164" aria-hidden="true" tabindex="-1"></a>eao_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
+<span id="cb4-165"><a href="#cb4-165" aria-hidden="true" tabindex="-1"></a>index_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
+<span id="cb4-166"><a href="#cb4-166" aria-hidden="true" tabindex="-1"></a>san_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
+<span id="cb4-167"><a href="#cb4-167" aria-hidden="true" tabindex="-1"></a>profile_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
+<span id="cb4-168"><a href="#cb4-168" aria-hidden="true" tabindex="-1"></a>breakpt_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
+<span id="cb4-169"><a href="#cb4-169" aria-hidden="true" tabindex="-1"></a>mix_weight_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
+<span id="cb4-170"><a href="#cb4-170" aria-hidden="true" tabindex="-1"></a>tempoxy_point_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
+<span id="cb4-171"><a href="#cb4-171" aria-hidden="true" tabindex="-1"></a>tempoxy_sims_list <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
+<span id="cb4-172"><a href="#cb4-172" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-173"><a href="#cb4-173" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="fu">unique</span>(d<span class="sc">$</span>group)) {</span>
+<span id="cb4-174"><a href="#cb4-174" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Seed per group so residual simulations and parameter draws are reproducible, also when running a single group</span></span>
+<span id="cb4-175"><a href="#cb4-175" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set.seed</span>(<span class="dv">99</span>)</span>
+<span id="cb4-176"><a href="#cb4-176" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-177"><a href="#cb4-177" aria-hidden="true" tabindex="-1"></a>  dd <span class="ot">&lt;-</span> d <span class="sc">|&gt;</span> <span class="fu">filter</span>(group <span class="sc">==</span> i)</span>
+<span id="cb4-178"><a href="#cb4-178" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-179"><a href="#cb4-179" aria-hidden="true" tabindex="-1"></a>  mesh <span class="ot">&lt;-</span> <span class="fu">make_mesh</span>(dd, <span class="at">xy_cols =</span> <span class="fu">c</span>(<span class="st">&quot;X&quot;</span>, <span class="st">&quot;Y&quot;</span>), <span class="at">cutoff =</span> <span class="dv">15</span>)</span>
+<span id="cb4-180"><a href="#cb4-180" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-181"><a href="#cb4-181" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>() <span class="sc">+</span></span>
+<span id="cb4-182"><a href="#cb4-182" aria-hidden="true" tabindex="-1"></a>    inlabru<span class="sc">::</span><span class="fu">gg</span>(mesh<span class="sc">$</span>mesh) <span class="sc">+</span></span>
+<span id="cb4-183"><a href="#cb4-183" aria-hidden="true" tabindex="-1"></a>    <span class="fu">coord_fixed</span>() <span class="sc">+</span></span>
+<span id="cb4-184"><a href="#cb4-184" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_point</span>(<span class="fu">aes</span>(X, Y), <span class="at">data =</span> d, <span class="at">alpha =</span> <span class="fl">0.2</span>, <span class="at">size =</span> <span class="fl">0.5</span>) <span class="sc">+</span></span>
+<span id="cb4-185"><a href="#cb4-185" aria-hidden="true" tabindex="-1"></a>    <span class="fu">annotate</span>(<span class="st">&quot;text&quot;</span>,</span>
+<span id="cb4-186"><a href="#cb4-186" aria-hidden="true" tabindex="-1"></a>      <span class="at">label =</span> <span class="fu">paste</span>(<span class="fu">str_to_sentence</span>(<span class="fu">unique</span>(dd<span class="sc">$</span>life_stage)), <span class="fu">unique</span>(dd<span class="sc">$</span>common_name)),</span>
+<span id="cb4-187"><a href="#cb4-187" aria-hidden="true" tabindex="-1"></a>      <span class="at">x =</span> <span class="sc">-</span><span class="cn">Inf</span>, <span class="at">y =</span> <span class="cn">Inf</span>, <span class="at">vjust =</span> <span class="fl">1.5</span>, <span class="at">hjust =</span> <span class="sc">-</span><span class="fl">0.1</span>,</span>
+<span id="cb4-188"><a href="#cb4-188" aria-hidden="true" tabindex="-1"></a>      <span class="at">color =</span> <span class="st">&quot;gray40&quot;</span>, <span class="at">size =</span> <span class="dv">4</span></span>
+<span id="cb4-189"><a href="#cb4-189" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">+</span></span>
+<span id="cb4-190"><a href="#cb4-190" aria-hidden="true" tabindex="-1"></a>    <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;Easting (km)&quot;</span>, <span class="at">y =</span> <span class="st">&quot;Northing (km)&quot;</span>)</span>
+<span id="cb4-191"><a href="#cb4-191" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-192"><a href="#cb4-192" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggsave</span>(<span class="fu">paste0</span>(home, <span class="fu">paste0</span>(<span class="st">&quot;/figures/supp/mesh_&quot;</span>, i, <span class="st">&quot;.pdf&quot;</span>)), <span class="at">width =</span> <span class="dv">14</span>, <span class="at">height =</span> <span class="dv">14</span>, <span class="at">units =</span> <span class="st">&quot;cm&quot;</span>)</span>
+<span id="cb4-193"><a href="#cb4-193" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-194"><a href="#cb4-194" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Fit the AIC-selected model, estimate a biomass index, refit with index as SVC</span></span>
+<span id="cb4-195"><a href="#cb4-195" aria-hidden="true" tabindex="-1"></a>  bundle <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="fu">paste0</span>(home, <span class="st">&quot;/output/model01_&quot;</span>, i, <span class="st">&quot;.rds&quot;</span>))</span>
+<span id="cb4-196"><a href="#cb4-196" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-197"><a href="#cb4-197" aria-hidden="true" tabindex="-1"></a>  m_base <span class="ot">&lt;-</span> <span class="fu">fit_one</span>(bundle<span class="sc">$</span>rhs, bundle<span class="sc">$</span>priors, dd, mesh)</span>
+<span id="cb4-198"><a href="#cb4-198" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-199"><a href="#cb4-199" aria-hidden="true" tabindex="-1"></a>  ind <span class="ot">&lt;-</span> <span class="fu">get_index</span>(m_base,</span>
+<span id="cb4-200"><a href="#cb4-200" aria-hidden="true" tabindex="-1"></a>    <span class="at">newdata =</span> pred_grid <span class="sc">|&gt;</span> <span class="fu">filter</span>(quarter <span class="sc">==</span> <span class="dv">4</span>),</span>
+<span id="cb4-201"><a href="#cb4-201" aria-hidden="true" tabindex="-1"></a>    <span class="at">area =</span> <span class="dv">3</span> <span class="sc">*</span> <span class="dv">3</span></span>
+<span id="cb4-202"><a href="#cb4-202" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb4-203"><a href="#cb4-203" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Scale instead of just center to make sd of SVC comparable to the scaled fixed effects</span></span>
+<span id="cb4-204"><a href="#cb4-204" aria-hidden="true" tabindex="-1"></a>  ind <span class="ot">&lt;-</span> ind <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">index_sc =</span> <span class="fu">as.vector</span>(<span class="fu">scale</span>(log_est)))</span>
+<span id="cb4-205"><a href="#cb4-205" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-206"><a href="#cb4-206" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Add index to data and prediction grid</span></span>
+<span id="cb4-207"><a href="#cb4-207" aria-hidden="true" tabindex="-1"></a>  dd_index <span class="ot">&lt;-</span> dd <span class="sc">|&gt;</span> <span class="fu">left_join</span>(ind <span class="sc">|&gt;</span> dplyr<span class="sc">::</span><span class="fu">select</span>(year, index_sc), <span class="at">by =</span> <span class="st">&quot;year&quot;</span>)</span>
+<span id="cb4-208"><a href="#cb4-208" aria-hidden="true" tabindex="-1"></a>  pred_grid_i <span class="ot">&lt;-</span> pred_grid <span class="sc">|&gt;</span> <span class="fu">left_join</span>(ind <span class="sc">|&gt;</span> dplyr<span class="sc">::</span><span class="fu">select</span>(year, index_sc), <span class="at">by =</span> <span class="st">&quot;year&quot;</span>)</span>
+<span id="cb4-209"><a href="#cb4-209" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-210"><a href="#cb4-210" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Refit model with scaled index as SVC</span></span>
+<span id="cb4-211"><a href="#cb4-211" aria-hidden="true" tabindex="-1"></a>  m <span class="ot">&lt;-</span> <span class="fu">fit_one</span>(bundle<span class="sc">$</span>rhs, bundle<span class="sc">$</span>priors, dd_index, mesh,</span>
+<span id="cb4-212"><a href="#cb4-212" aria-hidden="true" tabindex="-1"></a>    <span class="at">spatial_varying =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> index_sc</span>
+<span id="cb4-213"><a href="#cb4-213" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb4-214"><a href="#cb4-214" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-215"><a href="#cb4-215" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Convergence checks for both the base model (used for the index) and the SVC model</span></span>
+<span id="cb4-216"><a href="#cb4-216" aria-hidden="true" tabindex="-1"></a>  san_list[[i]] <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(</span>
+<span id="cb4-217"><a href="#cb4-217" aria-hidden="true" tabindex="-1"></a>    <span class="fu">as_tibble</span>(<span class="fu">sanity</span>(m_base, <span class="at">silent =</span> <span class="cn">TRUE</span>)) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> <span class="st">&quot;m_base&quot;</span>),</span>
+<span id="cb4-218"><a href="#cb4-218" aria-hidden="true" tabindex="-1"></a>    <span class="fu">as_tibble</span>(<span class="fu">sanity</span>(m, <span class="at">silent =</span> <span class="cn">TRUE</span>)) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> <span class="st">&quot;m&quot;</span>)</span>
+<span id="cb4-219"><a href="#cb4-219" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb4-220"><a href="#cb4-220" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
+<span id="cb4-221"><a href="#cb4-221" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-222"><a href="#cb4-222" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Plot residuals</span></span>
+<span id="cb4-223"><a href="#cb4-223" aria-hidden="true" tabindex="-1"></a>  res <span class="ot">&lt;-</span> <span class="fu">simulate</span>(m, <span class="at">nsim =</span> <span class="dv">300</span>, <span class="at">type =</span> <span class="st">&quot;mle-mvn&quot;</span>) <span class="sc">|&gt;</span></span>
+<span id="cb4-224"><a href="#cb4-224" aria-hidden="true" tabindex="-1"></a>    <span class="fu">dharma_residuals</span>(m, <span class="at">plot =</span> <span class="cn">FALSE</span>) <span class="sc">|&gt;</span></span>
+<span id="cb4-225"><a href="#cb4-225" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
+<span id="cb4-226"><a href="#cb4-226" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-227"><a href="#cb4-227" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Store residuals</span></span>
+<span id="cb4-228"><a href="#cb4-228" aria-hidden="true" tabindex="-1"></a>  res_list[[i]] <span class="ot">&lt;-</span> res</span>
+<span id="cb4-229"><a href="#cb4-229" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-230"><a href="#cb4-230" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Breakpoint profiles and estimates of the base and SVC models</span></span>
+<span id="cb4-231"><a href="#cb4-231" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(m<span class="sc">$</span>breakpt_profile)) {</span>
+<span id="cb4-232"><a href="#cb4-232" aria-hidden="true" tabindex="-1"></a>    profile_list[[i]] <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(</span>
+<span id="cb4-233"><a href="#cb4-233" aria-hidden="true" tabindex="-1"></a>      m_base<span class="sc">$</span>breakpt_profile<span class="sc">$</span>profile <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> <span class="st">&quot;m_base&quot;</span>),</span>
+<span id="cb4-234"><a href="#cb4-234" aria-hidden="true" tabindex="-1"></a>      m<span class="sc">$</span>breakpt_profile<span class="sc">$</span>profile <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> <span class="st">&quot;m&quot;</span>)</span>
+<span id="cb4-235"><a href="#cb4-235" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">|&gt;</span></span>
+<span id="cb4-236"><a href="#cb4-236" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
+<span id="cb4-237"><a href="#cb4-237" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-238"><a href="#cb4-238" aria-hidden="true" tabindex="-1"></a>    breakpt_list[[i]] <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(</span>
+<span id="cb4-239"><a href="#cb4-239" aria-hidden="true" tabindex="-1"></a>      m_base<span class="sc">$</span>breakpt_profile<span class="sc">$</span>estimate <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> <span class="st">&quot;m_base&quot;</span>),</span>
+<span id="cb4-240"><a href="#cb4-240" aria-hidden="true" tabindex="-1"></a>      m<span class="sc">$</span>breakpt_profile<span class="sc">$</span>estimate <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> <span class="st">&quot;m&quot;</span>)</span>
+<span id="cb4-241"><a href="#cb4-241" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">|&gt;</span></span>
+<span id="cb4-242"><a href="#cb4-242" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
+<span id="cb4-243"><a href="#cb4-243" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb4-244"><a href="#cb4-244" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-245"><a href="#cb4-245" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Extract coefficients. The breakpoint is fixed in the final fit, so its confidence interval is the profile likelihood interval</span></span>
+<span id="cb4-246"><a href="#cb4-246" aria-hidden="true" tabindex="-1"></a>  coef_list[[i]] <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(</span>
+<span id="cb4-247"><a href="#cb4-247" aria-hidden="true" tabindex="-1"></a>    <span class="fu">tidy</span>(m) <span class="sc">|&gt;</span></span>
+<span id="cb4-248"><a href="#cb4-248" aria-hidden="true" tabindex="-1"></a>      <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">str_starts</span>(term, <span class="st">&quot;year_f&quot;</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb4-249"><a href="#cb4-249" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(<span class="at">group =</span> i),</span>
+<span id="cb4-250"><a href="#cb4-250" aria-hidden="true" tabindex="-1"></a>    <span class="fu">tidy</span>(m, <span class="at">effects =</span> <span class="st">&quot;ran_pars&quot;</span>) <span class="sc">|&gt;</span></span>
+<span id="cb4-251"><a href="#cb4-251" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
+<span id="cb4-252"><a href="#cb4-252" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb4-253"><a href="#cb4-253" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-254"><a href="#cb4-254" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(m<span class="sc">$</span>breakpt_profile)) {</span>
+<span id="cb4-255"><a href="#cb4-255" aria-hidden="true" tabindex="-1"></a>    coef_list[[i]] <span class="ot">&lt;-</span> coef_list[[i]] <span class="sc">|&gt;</span></span>
+<span id="cb4-256"><a href="#cb4-256" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(</span>
+<span id="cb4-257"><a href="#cb4-257" aria-hidden="true" tabindex="-1"></a>        <span class="at">conf.low =</span> <span class="fu">if_else</span>(<span class="fu">str_ends</span>(term, <span class="st">&quot;-breakpt&quot;</span>), m<span class="sc">$</span>breakpt_profile<span class="sc">$</span>estimate<span class="sc">$</span>lwr, conf.low),</span>
+<span id="cb4-258"><a href="#cb4-258" aria-hidden="true" tabindex="-1"></a>        <span class="at">conf.high =</span> <span class="fu">if_else</span>(<span class="fu">str_ends</span>(term, <span class="st">&quot;-breakpt&quot;</span>), m<span class="sc">$</span>breakpt_profile<span class="sc">$</span>estimate<span class="sc">$</span>upr, conf.high)</span>
+<span id="cb4-259"><a href="#cb4-259" aria-hidden="true" tabindex="-1"></a>      )</span>
+<span id="cb4-260"><a href="#cb4-260" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb4-261"><a href="#cb4-261" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-262"><a href="#cb4-262" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Create prediction dfs for conditional effects, over the ranges plotted in 03. Oxygen is on a fine grid so the rounding of the breakpoint from averaging over breakpoints (below) is resolved in the plots</span></span>
+<span id="cb4-263"><a href="#cb4-263" aria-hidden="true" tabindex="-1"></a>  nd <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="fu">expand.grid</span>(</span>
+<span id="cb4-264"><a href="#cb4-264" aria-hidden="true" tabindex="-1"></a>    <span class="at">temp =</span> <span class="fu">seq</span>(<span class="dv">2</span>, <span class="dv">14</span>, <span class="at">length.out =</span> <span class="dv">25</span>),</span>
+<span id="cb4-265"><a href="#cb4-265" aria-hidden="true" tabindex="-1"></a>    <span class="at">oxy =</span> <span class="fu">seq</span>(<span class="dv">3</span>, <span class="dv">9</span>, <span class="at">length.out =</span> <span class="dv">150</span>),</span>
+<span id="cb4-266"><a href="#cb4-266" aria-hidden="true" tabindex="-1"></a>    <span class="at">month =</span> <span class="dv">11</span></span>
+<span id="cb4-267"><a href="#cb4-267" aria-hidden="true" tabindex="-1"></a>  )) <span class="sc">|&gt;</span></span>
+<span id="cb4-268"><a href="#cb4-268" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(</span>
+<span id="cb4-269"><a href="#cb4-269" aria-hidden="true" tabindex="-1"></a>      <span class="at">temp_sc =</span> (temp <span class="sc">-</span> <span class="fu">mean</span>(pred_grid<span class="sc">$</span>temp)) <span class="sc">/</span> <span class="fu">sd</span>(pred_grid<span class="sc">$</span>temp),</span>
+<span id="cb4-270"><a href="#cb4-270" aria-hidden="true" tabindex="-1"></a>      <span class="at">temp_sq =</span> temp_sc<span class="sc">^</span><span class="dv">2</span>,</span>
+<span id="cb4-271"><a href="#cb4-271" aria-hidden="true" tabindex="-1"></a>      <span class="at">oxy_sc =</span> (oxy <span class="sc">-</span> <span class="fu">mean</span>(pred_grid<span class="sc">$</span>oxy)) <span class="sc">/</span> <span class="fu">sd</span>(pred_grid<span class="sc">$</span>oxy),</span>
+<span id="cb4-272"><a href="#cb4-272" aria-hidden="true" tabindex="-1"></a>      <span class="at">year =</span> <span class="fu">min</span>(dd<span class="sc">$</span>year),</span>
+<span id="cb4-273"><a href="#cb4-273" aria-hidden="true" tabindex="-1"></a>      <span class="at">year_f =</span> <span class="fu">as.factor</span>(<span class="fu">min</span>(dd<span class="sc">$</span>year)),</span>
+<span id="cb4-274"><a href="#cb4-274" aria-hidden="true" tabindex="-1"></a>      <span class="at">month_f =</span> <span class="fu">as.factor</span>(month),</span>
+<span id="cb4-275"><a href="#cb4-275" aria-hidden="true" tabindex="-1"></a>      <span class="at">sal_sc =</span> <span class="dv">0</span>,</span>
+<span id="cb4-276"><a href="#cb4-276" aria-hidden="true" tabindex="-1"></a>      <span class="at">depth_sc =</span> <span class="dv">0</span>, <span class="at">depth_sq =</span> <span class="dv">0</span>,</span>
+<span id="cb4-277"><a href="#cb4-277" aria-hidden="true" tabindex="-1"></a>      <span class="at">index_sc =</span> <span class="dv">0</span>,</span>
+<span id="cb4-278"><a href="#cb4-278" aria-hidden="true" tabindex="-1"></a>      <span class="at">X =</span> <span class="fu">mean</span>(dd<span class="sc">$</span>X),</span>
+<span id="cb4-279"><a href="#cb4-279" aria-hidden="true" tabindex="-1"></a>      <span class="at">Y =</span> <span class="fu">mean</span>(dd<span class="sc">$</span>Y),</span>
+<span id="cb4-280"><a href="#cb4-280" aria-hidden="true" tabindex="-1"></a>      <span class="at">group =</span> i</span>
+<span id="cb4-281"><a href="#cb4-281" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb4-282"><a href="#cb4-282" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-283"><a href="#cb4-283" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Predict</span></span>
+<span id="cb4-284"><a href="#cb4-284" aria-hidden="true" tabindex="-1"></a>  pred <span class="ot">&lt;-</span> <span class="fu">predict</span>(m, <span class="at">newdata =</span> nd, <span class="at">re_form =</span> <span class="cn">NA</span>, <span class="at">re_form_iid =</span> <span class="cn">NA</span>, <span class="at">se_fit =</span> <span class="cn">TRUE</span>) <span class="sc">|&gt;</span></span>
+<span id="cb4-285"><a href="#cb4-285" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(</span>
+<span id="cb4-286"><a href="#cb4-286" aria-hidden="true" tabindex="-1"></a>      <span class="at">est =</span> <span class="fu">as.numeric</span>(est),</span>
+<span id="cb4-287"><a href="#cb4-287" aria-hidden="true" tabindex="-1"></a>      <span class="at">est_se =</span> <span class="fu">as.numeric</span>(est_se)</span>
+<span id="cb4-288"><a href="#cb4-288" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb4-289"><a href="#cb4-289" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-290"><a href="#cb4-290" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Add predictions that include uncertainty in the breakpoint (see mix_predict() above)</span></span>
+<span id="cb4-291"><a href="#cb4-291" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(m<span class="sc">$</span>breakpt_profile)) {</span>
+<span id="cb4-292"><a href="#cb4-292" aria-hidden="true" tabindex="-1"></a>    prof <span class="ot">&lt;-</span> m<span class="sc">$</span>breakpt_profile<span class="sc">$</span>profile <span class="sc">|&gt;</span></span>
+<span id="cb4-293"><a href="#cb4-293" aria-hidden="true" tabindex="-1"></a>      <span class="fu">filter</span>(convergence <span class="sc">==</span> <span class="dv">0</span>) <span class="sc">|&gt;</span></span>
+<span id="cb4-294"><a href="#cb4-294" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(<span class="at">dnll =</span> nll <span class="sc">-</span> <span class="fu">min</span>(nll))</span>
+<span id="cb4-295"><a href="#cb4-295" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-296"><a href="#cb4-296" aria-hidden="true" tabindex="-1"></a>    cuts <span class="ot">&lt;-</span> <span class="fu">seq</span>(<span class="fu">crossing</span>(prof, <span class="st">&quot;lower&quot;</span>), <span class="fu">crossing</span>(prof, <span class="st">&quot;upper&quot;</span>), <span class="at">length.out =</span> n_cuts)</span>
+<span id="cb4-297"><a href="#cb4-297" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-298"><a href="#cb4-298" aria-hidden="true" tabindex="-1"></a>    start <span class="ot">&lt;-</span> m<span class="sc">$</span>tmb_obj<span class="sc">$</span>env<span class="sc">$</span><span class="fu">parList</span>() <span class="co"># start from the best fit</span></span>
+<span id="cb4-299"><a href="#cb4-299" aria-hidden="true" tabindex="-1"></a>    fits <span class="ot">&lt;-</span> <span class="fu">lapply</span>(cuts, \(ct) <span class="fu">fit_at_cut</span>(bundle<span class="sc">$</span>rhs, dd_index, mesh, start, ct, <span class="at">spatial_varying =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> index_sc))</span>
+<span id="cb4-300"><a href="#cb4-300" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-301"><a href="#cb4-301" aria-hidden="true" tabindex="-1"></a>    nll <span class="ot">&lt;-</span> <span class="fu">map_dbl</span>(fits, \(f) f<span class="sc">$</span>model<span class="sc">$</span>objective)</span>
+<span id="cb4-302"><a href="#cb4-302" aria-hidden="true" tabindex="-1"></a>    w <span class="ot">&lt;-</span> <span class="fu">exp</span>(<span class="fu">min</span>(nll) <span class="sc">-</span> nll)</span>
+<span id="cb4-303"><a href="#cb4-303" aria-hidden="true" tabindex="-1"></a>    w <span class="ot">&lt;-</span> w <span class="sc">/</span> <span class="fu">sum</span>(w)</span>
+<span id="cb4-304"><a href="#cb4-304" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-305"><a href="#cb4-305" aria-hidden="true" tabindex="-1"></a>    mix_weight_list[[i]] <span class="ot">&lt;-</span> <span class="fu">tibble</span>(</span>
 <span id="cb4-306"><a href="#cb4-306" aria-hidden="true" tabindex="-1"></a>      <span class="at">group =</span> i, <span class="at">cut =</span> cuts, <span class="at">nll =</span> nll, <span class="at">weight =</span> w,</span>
 <span id="cb4-307"><a href="#cb4-307" aria-hidden="true" tabindex="-1"></a>      <span class="at">sanity_ok =</span> <span class="fu">map_lgl</span>(fits, \(f) <span class="fu">sanity</span>(f, <span class="at">silent =</span> <span class="cn">TRUE</span>)<span class="sc">$</span>all_ok)</span>
@@ -3512,136 +3512,175 @@ vertical-align: -.125em;
 <span id="cb4-309"><a href="#cb4-309" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-310"><a href="#cb4-310" aria-hidden="true" tabindex="-1"></a>    pred <span class="ot">&lt;-</span> <span class="fu">bind_cols</span>(pred, <span class="fu">mix_predict</span>(fits, w, nd))</span>
 <span id="cb4-311"><a href="#cb4-311" aria-hidden="true" tabindex="-1"></a>    <span class="fu">rm</span>(fits)</span>
-<span id="cb4-312"><a href="#cb4-312" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb4-313"><a href="#cb4-313" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-314"><a href="#cb4-314" aria-hidden="true" tabindex="-1"></a>  pred_list[[i]] <span class="ot">&lt;-</span> pred</span>
-<span id="cb4-315"><a href="#cb4-315" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-316"><a href="#cb4-316" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Save the final model, without the parts sdmTMB rebuilds when needed, so later changes to predictions or figures don&#39;t need a refit</span></span>
-<span id="cb4-317"><a href="#cb4-317" aria-hidden="true" tabindex="-1"></a>  <span class="fu">saveRDS</span>(<span class="fu">strip_sdmTMB</span>(m), <span class="fu">paste0</span>(home, <span class="st">&quot;/output/model02_&quot;</span>, i, <span class="st">&quot;.rds&quot;</span>))</span>
+<span id="cb4-312"><a href="#cb4-312" aria-hidden="true" tabindex="-1"></a>  } <span class="cf">else</span> {</span>
+<span id="cb4-313"><a href="#cb4-313" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Models without a breakpoint have no breakpoint uncertainty to average over, so the &quot;mixed&quot; predictions (used in 03) are the predictions of the fitted model</span></span>
+<span id="cb4-314"><a href="#cb4-314" aria-hidden="true" tabindex="-1"></a>    pred <span class="ot">&lt;-</span> pred <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">est_mix =</span> est, <span class="at">est_se_mix =</span> est_se)</span>
+<span id="cb4-315"><a href="#cb4-315" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb4-316"><a href="#cb4-316" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-317"><a href="#cb4-317" aria-hidden="true" tabindex="-1"></a>  pred_list[[i]] <span class="ot">&lt;-</span> pred</span>
 <span id="cb4-318"><a href="#cb4-318" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-319"><a href="#cb4-319" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Predict on grid</span></span>
-<span id="cb4-320"><a href="#cb4-320" aria-hidden="true" tabindex="-1"></a>  p <span class="ot">&lt;-</span> <span class="fu">predict</span>(m, <span class="at">newdata =</span> pred_grid_i) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
+<span id="cb4-319"><a href="#cb4-319" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Save the final model with strip_sdmTMB()</span></span>
+<span id="cb4-320"><a href="#cb4-320" aria-hidden="true" tabindex="-1"></a>  <span class="fu">saveRDS</span>(<span class="fu">strip_sdmTMB</span>(m), <span class="fu">paste0</span>(home, <span class="st">&quot;/output/model02_&quot;</span>, i, <span class="st">&quot;.rds&quot;</span>))</span>
 <span id="cb4-321"><a href="#cb4-321" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-322"><a href="#cb4-322" aria-hidden="true" tabindex="-1"></a>  pred_grid_list[[i]] <span class="ot">&lt;-</span> p</span>
-<span id="cb4-323"><a href="#cb4-323" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-324"><a href="#cb4-324" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Manipulated predictions for counterfactual scenarios. </span></span>
-<span id="cb4-325"><a href="#cb4-325" aria-hidden="true" tabindex="-1"></a>  index_low <span class="ot">&lt;-</span> <span class="fu">min</span>(dd_index<span class="sc">$</span>index_sc, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb4-326"><a href="#cb4-326" aria-hidden="true" tabindex="-1"></a>  index_med <span class="ot">&lt;-</span> <span class="fu">median</span>(dd_index<span class="sc">$</span>index_sc, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb4-327"><a href="#cb4-327" aria-hidden="true" tabindex="-1"></a>  index_high <span class="ot">&lt;-</span> <span class="fu">max</span>(dd_index<span class="sc">$</span>index_sc, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb4-328"><a href="#cb4-328" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-329"><a href="#cb4-329" aria-hidden="true" tabindex="-1"></a>  anchor_year <span class="ot">&lt;-</span> <span class="fu">min</span>(dd<span class="sc">$</span>year) <span class="co"># any real fitted year; its year_f contribution</span></span>
-<span id="cb4-330"><a href="#cb4-330" aria-hidden="true" tabindex="-1"></a>  <span class="co"># is chanaged to the mean anyway for the environment/index axes below</span></span>
-<span id="cb4-331"><a href="#cb4-331" aria-hidden="true" tabindex="-1"></a>  yf_levels <span class="ot">&lt;-</span> <span class="fu">levels</span>(dd_index<span class="sc">$</span>year_f)</span>
-<span id="cb4-332"><a href="#cb4-332" aria-hidden="true" tabindex="-1"></a>  mf_levels <span class="ot">&lt;-</span> <span class="fu">levels</span>(dd_index<span class="sc">$</span>month_f)</span>
-<span id="cb4-333"><a href="#cb4-333" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-334"><a href="#cb4-334" aria-hidden="true" tabindex="-1"></a>  make_nd <span class="ot">&lt;-</span> <span class="cf">function</span>(temp_sc, oxy_sc) {</span>
-<span id="cb4-335"><a href="#cb4-335" aria-hidden="true" tabindex="-1"></a>    cell_env <span class="sc">|&gt;</span></span>
-<span id="cb4-336"><a href="#cb4-336" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(</span>
-<span id="cb4-337"><a href="#cb4-337" aria-hidden="true" tabindex="-1"></a>        <span class="at">temp_sc =</span> temp_sc,</span>
-<span id="cb4-338"><a href="#cb4-338" aria-hidden="true" tabindex="-1"></a>        <span class="at">temp_sq =</span> temp_sc<span class="sc">^</span><span class="dv">2</span>,</span>
-<span id="cb4-339"><a href="#cb4-339" aria-hidden="true" tabindex="-1"></a>        <span class="at">oxy_sc =</span> oxy_sc,</span>
-<span id="cb4-340"><a href="#cb4-340" aria-hidden="true" tabindex="-1"></a>        <span class="at">year =</span> anchor_year,</span>
-<span id="cb4-341"><a href="#cb4-341" aria-hidden="true" tabindex="-1"></a>        <span class="at">year_f =</span> <span class="fu">factor</span>(anchor_year, <span class="at">levels =</span> yf_levels),</span>
-<span id="cb4-342"><a href="#cb4-342" aria-hidden="true" tabindex="-1"></a>        <span class="at">month =</span> <span class="dv">11</span>,</span>
-<span id="cb4-343"><a href="#cb4-343" aria-hidden="true" tabindex="-1"></a>        <span class="at">month_f =</span> <span class="fu">factor</span>(<span class="dv">11</span>, <span class="at">levels =</span> mf_levels),</span>
-<span id="cb4-344"><a href="#cb4-344" aria-hidden="true" tabindex="-1"></a>        <span class="at">index_sc =</span> <span class="dv">0</span> <span class="co"># placeholder only: needed for model.frame() to build</span></span>
-<span id="cb4-345"><a href="#cb4-345" aria-hidden="true" tabindex="-1"></a>        <span class="co"># tmb_data (the SVC formula references index_sc), but its value here</span></span>
-<span id="cb4-346"><a href="#cb4-346" aria-hidden="true" tabindex="-1"></a>        <span class="co"># is never used. eta is recomputed from zeta_s * the real index_sc</span></span>
-<span id="cb4-347"><a href="#cb4-347" aria-hidden="true" tabindex="-1"></a>        <span class="co"># values afterward, via combine_eta()</span></span>
-<span id="cb4-348"><a href="#cb4-348" aria-hidden="true" tabindex="-1"></a>      )</span>
-<span id="cb4-349"><a href="#cb4-349" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb4-350"><a href="#cb4-350" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-351"><a href="#cb4-351" aria-hidden="true" tabindex="-1"></a>  comp_median <span class="ot">&lt;-</span> <span class="fu">counterfactual_components</span>(m, <span class="fu">make_nd</span>(cell_env<span class="sc">$</span>temp_sc_p50, cell_env<span class="sc">$</span>oxy_sc_p50))</span>
-<span id="cb4-352"><a href="#cb4-352" aria-hidden="true" tabindex="-1"></a>  comp_env_low <span class="ot">&lt;-</span> <span class="fu">counterfactual_components</span>(m, <span class="fu">make_nd</span>(cell_env<span class="sc">$</span>temp_sc_max, cell_env<span class="sc">$</span>oxy_sc_min))</span>
-<span id="cb4-353"><a href="#cb4-353" aria-hidden="true" tabindex="-1"></a>  comp_env_high <span class="ot">&lt;-</span> <span class="fu">counterfactual_components</span>(m, <span class="fu">make_nd</span>(cell_env<span class="sc">$</span>temp_sc_min, cell_env<span class="sc">$</span>oxy_sc_max))</span>
+<span id="cb4-322"><a href="#cb4-322" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Predict on grid</span></span>
+<span id="cb4-323"><a href="#cb4-323" aria-hidden="true" tabindex="-1"></a>  p <span class="ot">&lt;-</span> <span class="fu">predict</span>(m, <span class="at">newdata =</span> pred_grid_i) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
+<span id="cb4-324"><a href="#cb4-324" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-325"><a href="#cb4-325" aria-hidden="true" tabindex="-1"></a>  pred_grid_list[[i]] <span class="ot">&lt;-</span> p</span>
+<span id="cb4-326"><a href="#cb4-326" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-327"><a href="#cb4-327" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Manipulated predictions for counterfactual scenarios. </span></span>
+<span id="cb4-328"><a href="#cb4-328" aria-hidden="true" tabindex="-1"></a>  <span class="co"># 10th percentile, median and 90th percentile of the annual biomass index (one value per year, not per haul, so years with many hauls don&#39;t get more weight), matching the percentiles used for the environment</span></span>
+<span id="cb4-329"><a href="#cb4-329" aria-hidden="true" tabindex="-1"></a>  index_low <span class="ot">&lt;-</span> <span class="fu">quantile</span>(ind<span class="sc">$</span>index_sc, <span class="fl">0.1</span>, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb4-330"><a href="#cb4-330" aria-hidden="true" tabindex="-1"></a>  index_med <span class="ot">&lt;-</span> <span class="fu">median</span>(ind<span class="sc">$</span>index_sc, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb4-331"><a href="#cb4-331" aria-hidden="true" tabindex="-1"></a>  index_high <span class="ot">&lt;-</span> <span class="fu">quantile</span>(ind<span class="sc">$</span>index_sc, <span class="fl">0.9</span>, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb4-332"><a href="#cb4-332" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-333"><a href="#cb4-333" aria-hidden="true" tabindex="-1"></a>  anchor_year <span class="ot">&lt;-</span> <span class="fu">min</span>(dd<span class="sc">$</span>year) <span class="co"># any real fitted year; its year_f contribution</span></span>
+<span id="cb4-334"><a href="#cb4-334" aria-hidden="true" tabindex="-1"></a>  <span class="co"># is chanaged to the mean anyway for the environment/index axes below</span></span>
+<span id="cb4-335"><a href="#cb4-335" aria-hidden="true" tabindex="-1"></a>  yf_levels <span class="ot">&lt;-</span> <span class="fu">levels</span>(dd_index<span class="sc">$</span>year_f)</span>
+<span id="cb4-336"><a href="#cb4-336" aria-hidden="true" tabindex="-1"></a>  mf_levels <span class="ot">&lt;-</span> <span class="fu">levels</span>(dd_index<span class="sc">$</span>month_f)</span>
+<span id="cb4-337"><a href="#cb4-337" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-338"><a href="#cb4-338" aria-hidden="true" tabindex="-1"></a>  make_nd <span class="ot">&lt;-</span> <span class="cf">function</span>(temp_sc, oxy_sc) {</span>
+<span id="cb4-339"><a href="#cb4-339" aria-hidden="true" tabindex="-1"></a>    cell_env <span class="sc">|&gt;</span></span>
+<span id="cb4-340"><a href="#cb4-340" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(</span>
+<span id="cb4-341"><a href="#cb4-341" aria-hidden="true" tabindex="-1"></a>        <span class="at">temp_sc =</span> temp_sc,</span>
+<span id="cb4-342"><a href="#cb4-342" aria-hidden="true" tabindex="-1"></a>        <span class="at">temp_sq =</span> temp_sc<span class="sc">^</span><span class="dv">2</span>,</span>
+<span id="cb4-343"><a href="#cb4-343" aria-hidden="true" tabindex="-1"></a>        <span class="at">oxy_sc =</span> oxy_sc,</span>
+<span id="cb4-344"><a href="#cb4-344" aria-hidden="true" tabindex="-1"></a>        <span class="at">year =</span> anchor_year,</span>
+<span id="cb4-345"><a href="#cb4-345" aria-hidden="true" tabindex="-1"></a>        <span class="at">year_f =</span> <span class="fu">factor</span>(anchor_year, <span class="at">levels =</span> yf_levels),</span>
+<span id="cb4-346"><a href="#cb4-346" aria-hidden="true" tabindex="-1"></a>        <span class="at">month =</span> <span class="dv">11</span>,</span>
+<span id="cb4-347"><a href="#cb4-347" aria-hidden="true" tabindex="-1"></a>        <span class="at">month_f =</span> <span class="fu">factor</span>(<span class="dv">11</span>, <span class="at">levels =</span> mf_levels),</span>
+<span id="cb4-348"><a href="#cb4-348" aria-hidden="true" tabindex="-1"></a>        <span class="at">index_sc =</span> <span class="dv">0</span> <span class="co"># placeholder only: needed for model.frame() to build</span></span>
+<span id="cb4-349"><a href="#cb4-349" aria-hidden="true" tabindex="-1"></a>        <span class="co"># tmb_data (the SVC formula references index_sc), but its value here</span></span>
+<span id="cb4-350"><a href="#cb4-350" aria-hidden="true" tabindex="-1"></a>        <span class="co"># is never used. eta is recomputed from zeta_s * the real index_sc</span></span>
+<span id="cb4-351"><a href="#cb4-351" aria-hidden="true" tabindex="-1"></a>        <span class="co"># values afterward, via combine_eta()</span></span>
+<span id="cb4-352"><a href="#cb4-352" aria-hidden="true" tabindex="-1"></a>      )</span>
+<span id="cb4-353"><a href="#cb4-353" aria-hidden="true" tabindex="-1"></a>  }</span>
 <span id="cb4-354"><a href="#cb4-354" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-355"><a href="#cb4-355" aria-hidden="true" tabindex="-1"></a>  scenario_pred <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(</span>
-<span id="cb4-356"><a href="#cb4-356" aria-hidden="true" tabindex="-1"></a>    <span class="fu">combine_eta</span>(comp_median, index_med) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;environment&quot;</span>, <span class="at">level =</span> <span class="st">&quot;median&quot;</span>),</span>
-<span id="cb4-357"><a href="#cb4-357" aria-hidden="true" tabindex="-1"></a>    <span class="fu">combine_eta</span>(comp_env_low, index_med) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;environment&quot;</span>, <span class="at">level =</span> <span class="st">&quot;low&quot;</span>),</span>
-<span id="cb4-358"><a href="#cb4-358" aria-hidden="true" tabindex="-1"></a>    <span class="fu">combine_eta</span>(comp_env_high, index_med) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;environment&quot;</span>, <span class="at">level =</span> <span class="st">&quot;high&quot;</span>),</span>
-<span id="cb4-359"><a href="#cb4-359" aria-hidden="true" tabindex="-1"></a>    <span class="fu">combine_eta</span>(comp_median, index_med) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;index&quot;</span>, <span class="at">level =</span> <span class="st">&quot;median&quot;</span>),</span>
-<span id="cb4-360"><a href="#cb4-360" aria-hidden="true" tabindex="-1"></a>    <span class="fu">combine_eta</span>(comp_median, index_low) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;index&quot;</span>, <span class="at">level =</span> <span class="st">&quot;low&quot;</span>),</span>
-<span id="cb4-361"><a href="#cb4-361" aria-hidden="true" tabindex="-1"></a>    <span class="fu">combine_eta</span>(comp_median, index_high) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;index&quot;</span>, <span class="at">level =</span> <span class="st">&quot;high&quot;</span>),</span>
-<span id="cb4-362"><a href="#cb4-362" aria-hidden="true" tabindex="-1"></a>    <span class="fu">combine_eta</span>(comp_median, index_med) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;joint&quot;</span>, <span class="at">level =</span> <span class="st">&quot;median&quot;</span>),</span>
-<span id="cb4-363"><a href="#cb4-363" aria-hidden="true" tabindex="-1"></a>    <span class="fu">combine_eta</span>(comp_env_low, index_low) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;joint&quot;</span>, <span class="at">level =</span> <span class="st">&quot;low&quot;</span>),</span>
-<span id="cb4-364"><a href="#cb4-364" aria-hidden="true" tabindex="-1"></a>    <span class="fu">combine_eta</span>(comp_env_high, index_high) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;joint&quot;</span>, <span class="at">level =</span> <span class="st">&quot;high&quot;</span>)</span>
-<span id="cb4-365"><a href="#cb4-365" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
-<span id="cb4-366"><a href="#cb4-366" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
-<span id="cb4-367"><a href="#cb4-367" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-368"><a href="#cb4-368" aria-hidden="true" tabindex="-1"></a>  scenario_pred_list[[i]] <span class="ot">&lt;-</span> scenario_pred</span>
-<span id="cb4-369"><a href="#cb4-369" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-370"><a href="#cb4-370" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Simulation-based uncertainty on the occupancy transitions (net/gain/loss/turnover).</span></span>
-<span id="cb4-371"><a href="#cb4-371" aria-hidden="true" tabindex="-1"></a>  <span class="co"># comp_median/env_low/env_high are the same fitted model projected onto different grids, </span></span>
-<span id="cb4-372"><a href="#cb4-372" aria-hidden="true" tabindex="-1"></a>  <span class="co"># (the t_draws is the same for all three and used in $report)</span></span>
-<span id="cb4-373"><a href="#cb4-373" aria-hidden="true" tabindex="-1"></a>  obj_median <span class="ot">&lt;-</span> <span class="fu">attr</span>(comp_median, <span class="st">&quot;obj&quot;</span>)</span>
-<span id="cb4-374"><a href="#cb4-374" aria-hidden="true" tabindex="-1"></a>  obj_env_low <span class="ot">&lt;-</span> <span class="fu">attr</span>(comp_env_low, <span class="st">&quot;obj&quot;</span>)</span>
-<span id="cb4-375"><a href="#cb4-375" aria-hidden="true" tabindex="-1"></a>  obj_env_high <span class="ot">&lt;-</span> <span class="fu">attr</span>(comp_env_high, <span class="st">&quot;obj&quot;</span>)</span>
-<span id="cb4-376"><a href="#cb4-376" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-377"><a href="#cb4-377" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Get SEs of fitted model</span></span>
-<span id="cb4-378"><a href="#cb4-378" aria-hidden="true" tabindex="-1"></a>  sd_report_joint <span class="ot">&lt;-</span> m<span class="sc">$</span>sd_report</span>
-<span id="cb4-379"><a href="#cb4-379" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-380"><a href="#cb4-380" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Draw simulated parameter estimates</span></span>
-<span id="cb4-381"><a href="#cb4-381" aria-hidden="true" tabindex="-1"></a>  t_draws <span class="ot">&lt;-</span> sdmTMB<span class="sc">:::</span><span class="fu">rmvnorm_prec</span>(</span>
-<span id="cb4-382"><a href="#cb4-382" aria-hidden="true" tabindex="-1"></a>    <span class="at">mu =</span> m<span class="sc">$</span>last.par.best, <span class="at">tmb_sd =</span> sd_report_joint, <span class="at">n_sims =</span> n_sims</span>
-<span id="cb4-383"><a href="#cb4-383" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb4-384"><a href="#cb4-384" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-385"><a href="#cb4-385" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Change year_f to mean in every draw the same way as the point estimate</span></span>
-<span id="cb4-386"><a href="#cb4-386" aria-hidden="true" tabindex="-1"></a>  <span class="co"># (average across year_f within that draw, not the point estimate&#39;s mean)</span></span>
-<span id="cb4-387"><a href="#cb4-387" aria-hidden="true" tabindex="-1"></a>  n_year_terms <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="fu">str_starts</span>(<span class="fu">tidy</span>(m)<span class="sc">$</span>term, <span class="st">&quot;year_f&quot;</span>))</span>
-<span id="cb4-388"><a href="#cb4-388" aria-hidden="true" tabindex="-1"></a>  b_idx <span class="ot">&lt;-</span> <span class="fu">which</span>(<span class="fu">names</span>(m<span class="sc">$</span>last.par.best) <span class="sc">==</span> <span class="st">&quot;b_j&quot;</span>)[<span class="fu">seq_len</span>(n_year_terms)]</span>
-<span id="cb4-389"><a href="#cb4-389" aria-hidden="true" tabindex="-1"></a>  col_means <span class="ot">&lt;-</span> <span class="fu">colMeans</span>(t_draws[b_idx, , <span class="at">drop =</span> <span class="cn">FALSE</span>])</span>
-<span id="cb4-390"><a href="#cb4-390" aria-hidden="true" tabindex="-1"></a>  t_draws[b_idx, ] <span class="ot">&lt;-</span> <span class="fu">rep</span>(col_means, <span class="at">each =</span> <span class="fu">length</span>(b_idx))</span>
-<span id="cb4-391"><a href="#cb4-391" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-392"><a href="#cb4-392" aria-hidden="true" tabindex="-1"></a>  draws <span class="ot">&lt;-</span> purrr<span class="sc">::</span><span class="fu">array_branch</span>(t_draws, <span class="at">margin =</span> <span class="dv">2</span>)</span>
-<span id="cb4-393"><a href="#cb4-393" aria-hidden="true" tabindex="-1"></a>  rep_median <span class="ot">&lt;-</span> purrr<span class="sc">::</span><span class="fu">map</span>(draws, obj_median<span class="sc">$</span>report)</span>
-<span id="cb4-394"><a href="#cb4-394" aria-hidden="true" tabindex="-1"></a>  rep_env_low <span class="ot">&lt;-</span> purrr<span class="sc">::</span><span class="fu">map</span>(draws, obj_env_low<span class="sc">$</span>report)</span>
-<span id="cb4-395"><a href="#cb4-395" aria-hidden="true" tabindex="-1"></a>  rep_env_high <span class="ot">&lt;-</span> purrr<span class="sc">::</span><span class="fu">map</span>(draws, obj_env_high<span class="sc">$</span>report)</span>
-<span id="cb4-396"><a href="#cb4-396" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-397"><a href="#cb4-397" aria-hidden="true" tabindex="-1"></a>  occupancy_sims_list[[i]] <span class="ot">&lt;-</span> purrr<span class="sc">::</span><span class="fu">map_dfr</span>(<span class="fu">seq_len</span>(n_sims), <span class="cf">function</span>(s) {</span>
-<span id="cb4-398"><a href="#cb4-398" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Threshold recomputed per draw from that draw&#39;s median-state map (density holding occ_prop of total biomass)</span></span>
-<span id="cb4-399"><a href="#cb4-399" aria-hidden="true" tabindex="-1"></a>    est_median_s <span class="ot">&lt;-</span> <span class="fu">exp</span>(<span class="fu">eta_from_report</span>(rep_median[[s]], index_med))</span>
-<span id="cb4-400"><a href="#cb4-400" aria-hidden="true" tabindex="-1"></a>    thresh_s <span class="ot">&lt;-</span> <span class="fu">cumbio_thresh</span>(est_median_s, occ_prop)</span>
-<span id="cb4-401"><a href="#cb4-401" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-402"><a href="#cb4-402" aria-hidden="true" tabindex="-1"></a>    est_env_low_s <span class="ot">&lt;-</span> <span class="fu">exp</span>(<span class="fu">eta_from_report</span>(rep_env_low[[s]], index_med))</span>
-<span id="cb4-403"><a href="#cb4-403" aria-hidden="true" tabindex="-1"></a>    est_env_high_s <span class="ot">&lt;-</span> <span class="fu">exp</span>(<span class="fu">eta_from_report</span>(rep_env_high[[s]], index_med))</span>
-<span id="cb4-404"><a href="#cb4-404" aria-hidden="true" tabindex="-1"></a>    est_index_low_s <span class="ot">&lt;-</span> <span class="fu">exp</span>(<span class="fu">eta_from_report</span>(rep_median[[s]], index_low))</span>
-<span id="cb4-405"><a href="#cb4-405" aria-hidden="true" tabindex="-1"></a>    est_index_high_s <span class="ot">&lt;-</span> <span class="fu">exp</span>(<span class="fu">eta_from_report</span>(rep_median[[s]], index_high))</span>
-<span id="cb4-406"><a href="#cb4-406" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-407"><a href="#cb4-407" aria-hidden="true" tabindex="-1"></a>    <span class="fu">bind_rows</span>(</span>
-<span id="cb4-408"><a href="#cb4-408" aria-hidden="true" tabindex="-1"></a>      <span class="fu">occ_delta</span>(est_env_high_s <span class="sc">&gt;=</span> thresh_s, est_env_low_s <span class="sc">&gt;=</span> thresh_s) <span class="sc">|&gt;</span></span>
-<span id="cb4-409"><a href="#cb4-409" aria-hidden="true" tabindex="-1"></a>        <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;environment&quot;</span>),</span>
-<span id="cb4-410"><a href="#cb4-410" aria-hidden="true" tabindex="-1"></a>      <span class="fu">occ_delta</span>(est_index_low_s <span class="sc">&gt;=</span> thresh_s, est_index_high_s <span class="sc">&gt;=</span> thresh_s) <span class="sc">|&gt;</span></span>
-<span id="cb4-411"><a href="#cb4-411" aria-hidden="true" tabindex="-1"></a>        <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;index&quot;</span>)</span>
-<span id="cb4-412"><a href="#cb4-412" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">|&gt;</span></span>
-<span id="cb4-413"><a href="#cb4-413" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(<span class="at">sim_index =</span> s)</span>
-<span id="cb4-414"><a href="#cb4-414" aria-hidden="true" tabindex="-1"></a>  }) <span class="sc">|&gt;</span></span>
-<span id="cb4-415"><a href="#cb4-415" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
+<span id="cb4-355"><a href="#cb4-355" aria-hidden="true" tabindex="-1"></a>  comp_median <span class="ot">&lt;-</span> <span class="fu">counterfactual_components</span>(m, <span class="fu">make_nd</span>(cell_env<span class="sc">$</span>temp_sc_p50, cell_env<span class="sc">$</span>oxy_sc_p50))</span>
+<span id="cb4-356"><a href="#cb4-356" aria-hidden="true" tabindex="-1"></a>  comp_env_low <span class="ot">&lt;-</span> <span class="fu">counterfactual_components</span>(m, <span class="fu">make_nd</span>(cell_env<span class="sc">$</span>temp_sc_max, cell_env<span class="sc">$</span>oxy_sc_min))</span>
+<span id="cb4-357"><a href="#cb4-357" aria-hidden="true" tabindex="-1"></a>  comp_env_high <span class="ot">&lt;-</span> <span class="fu">counterfactual_components</span>(m, <span class="fu">make_nd</span>(cell_env<span class="sc">$</span>temp_sc_min, cell_env<span class="sc">$</span>oxy_sc_max))</span>
+<span id="cb4-358"><a href="#cb4-358" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-359"><a href="#cb4-359" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Separate contributions of temperature and oxygen to the environment scenario: from cool and oxygen-rich (comp_env_high), change only temperature to its maximum, or only oxygen to its minimum</span></span>
+<span id="cb4-360"><a href="#cb4-360" aria-hidden="true" tabindex="-1"></a>  comp_temp_only <span class="ot">&lt;-</span> <span class="fu">counterfactual_components</span>(m, <span class="fu">make_nd</span>(cell_env<span class="sc">$</span>temp_sc_max, cell_env<span class="sc">$</span>oxy_sc_max))</span>
+<span id="cb4-361"><a href="#cb4-361" aria-hidden="true" tabindex="-1"></a>  comp_oxy_only <span class="ot">&lt;-</span> <span class="fu">counterfactual_components</span>(m, <span class="fu">make_nd</span>(cell_env<span class="sc">$</span>temp_sc_min, cell_env<span class="sc">$</span>oxy_sc_min))</span>
+<span id="cb4-362"><a href="#cb4-362" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-363"><a href="#cb4-363" aria-hidden="true" tabindex="-1"></a>  thresh_point <span class="ot">&lt;-</span> <span class="fu">cumbio_thresh</span>(<span class="fu">combine_eta</span>(comp_median, index_med)<span class="sc">$</span>est, occ_prop)</span>
+<span id="cb4-364"><a href="#cb4-364" aria-hidden="true" tabindex="-1"></a>  occ_from_point <span class="ot">&lt;-</span> <span class="fu">combine_eta</span>(comp_env_high, index_med)<span class="sc">$</span>est <span class="sc">&gt;=</span> thresh_point</span>
+<span id="cb4-365"><a href="#cb4-365" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-366"><a href="#cb4-366" aria-hidden="true" tabindex="-1"></a>  tempoxy_point_list[[i]] <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(</span>
+<span id="cb4-367"><a href="#cb4-367" aria-hidden="true" tabindex="-1"></a>    <span class="fu">occ_delta</span>(occ_from_point, <span class="fu">combine_eta</span>(comp_temp_only, index_med)<span class="sc">$</span>est <span class="sc">&gt;=</span> thresh_point) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;temperature&quot;</span>),</span>
+<span id="cb4-368"><a href="#cb4-368" aria-hidden="true" tabindex="-1"></a>    <span class="fu">occ_delta</span>(occ_from_point, <span class="fu">combine_eta</span>(comp_oxy_only, index_med)<span class="sc">$</span>est <span class="sc">&gt;=</span> thresh_point) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;oxygen&quot;</span>),</span>
+<span id="cb4-369"><a href="#cb4-369" aria-hidden="true" tabindex="-1"></a>    <span class="fu">occ_delta</span>(occ_from_point, <span class="fu">combine_eta</span>(comp_env_low, index_med)<span class="sc">$</span>est <span class="sc">&gt;=</span> thresh_point) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;environment&quot;</span>)</span>
+<span id="cb4-370"><a href="#cb4-370" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb4-371"><a href="#cb4-371" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
+<span id="cb4-372"><a href="#cb4-372" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-373"><a href="#cb4-373" aria-hidden="true" tabindex="-1"></a>  scenario_pred <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(</span>
+<span id="cb4-374"><a href="#cb4-374" aria-hidden="true" tabindex="-1"></a>    <span class="fu">combine_eta</span>(comp_median, index_med) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;environment&quot;</span>, <span class="at">level =</span> <span class="st">&quot;median&quot;</span>),</span>
+<span id="cb4-375"><a href="#cb4-375" aria-hidden="true" tabindex="-1"></a>    <span class="fu">combine_eta</span>(comp_env_low, index_med) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;environment&quot;</span>, <span class="at">level =</span> <span class="st">&quot;low&quot;</span>),</span>
+<span id="cb4-376"><a href="#cb4-376" aria-hidden="true" tabindex="-1"></a>    <span class="fu">combine_eta</span>(comp_env_high, index_med) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;environment&quot;</span>, <span class="at">level =</span> <span class="st">&quot;high&quot;</span>),</span>
+<span id="cb4-377"><a href="#cb4-377" aria-hidden="true" tabindex="-1"></a>    <span class="fu">combine_eta</span>(comp_median, index_med) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;index&quot;</span>, <span class="at">level =</span> <span class="st">&quot;median&quot;</span>),</span>
+<span id="cb4-378"><a href="#cb4-378" aria-hidden="true" tabindex="-1"></a>    <span class="fu">combine_eta</span>(comp_median, index_low) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;index&quot;</span>, <span class="at">level =</span> <span class="st">&quot;low&quot;</span>),</span>
+<span id="cb4-379"><a href="#cb4-379" aria-hidden="true" tabindex="-1"></a>    <span class="fu">combine_eta</span>(comp_median, index_high) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;index&quot;</span>, <span class="at">level =</span> <span class="st">&quot;high&quot;</span>),</span>
+<span id="cb4-380"><a href="#cb4-380" aria-hidden="true" tabindex="-1"></a>    <span class="fu">combine_eta</span>(comp_median, index_med) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;joint&quot;</span>, <span class="at">level =</span> <span class="st">&quot;median&quot;</span>),</span>
+<span id="cb4-381"><a href="#cb4-381" aria-hidden="true" tabindex="-1"></a>    <span class="fu">combine_eta</span>(comp_env_low, index_low) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;joint&quot;</span>, <span class="at">level =</span> <span class="st">&quot;low&quot;</span>),</span>
+<span id="cb4-382"><a href="#cb4-382" aria-hidden="true" tabindex="-1"></a>    <span class="fu">combine_eta</span>(comp_env_high, index_high) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;joint&quot;</span>, <span class="at">level =</span> <span class="st">&quot;high&quot;</span>)</span>
+<span id="cb4-383"><a href="#cb4-383" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb4-384"><a href="#cb4-384" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
+<span id="cb4-385"><a href="#cb4-385" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-386"><a href="#cb4-386" aria-hidden="true" tabindex="-1"></a>  scenario_pred_list[[i]] <span class="ot">&lt;-</span> scenario_pred</span>
+<span id="cb4-387"><a href="#cb4-387" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-388"><a href="#cb4-388" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Simulation-based uncertainty on the occupancy transitions (net/gain/loss/turnover).</span></span>
+<span id="cb4-389"><a href="#cb4-389" aria-hidden="true" tabindex="-1"></a>  <span class="co"># comp_median/env_low/env_high are the same fitted model projected onto different grids, </span></span>
+<span id="cb4-390"><a href="#cb4-390" aria-hidden="true" tabindex="-1"></a>  <span class="co"># (the t_draws is the same for all three and used in $report)</span></span>
+<span id="cb4-391"><a href="#cb4-391" aria-hidden="true" tabindex="-1"></a>  obj_median <span class="ot">&lt;-</span> <span class="fu">attr</span>(comp_median, <span class="st">&quot;obj&quot;</span>)</span>
+<span id="cb4-392"><a href="#cb4-392" aria-hidden="true" tabindex="-1"></a>  obj_env_low <span class="ot">&lt;-</span> <span class="fu">attr</span>(comp_env_low, <span class="st">&quot;obj&quot;</span>)</span>
+<span id="cb4-393"><a href="#cb4-393" aria-hidden="true" tabindex="-1"></a>  obj_env_high <span class="ot">&lt;-</span> <span class="fu">attr</span>(comp_env_high, <span class="st">&quot;obj&quot;</span>)</span>
+<span id="cb4-394"><a href="#cb4-394" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-395"><a href="#cb4-395" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Get SEs of fitted model</span></span>
+<span id="cb4-396"><a href="#cb4-396" aria-hidden="true" tabindex="-1"></a>  sd_report_joint <span class="ot">&lt;-</span> m<span class="sc">$</span>sd_report</span>
+<span id="cb4-397"><a href="#cb4-397" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-398"><a href="#cb4-398" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Draw simulated parameter estimates</span></span>
+<span id="cb4-399"><a href="#cb4-399" aria-hidden="true" tabindex="-1"></a>  t_draws <span class="ot">&lt;-</span> sdmTMB<span class="sc">:::</span><span class="fu">rmvnorm_prec</span>(</span>
+<span id="cb4-400"><a href="#cb4-400" aria-hidden="true" tabindex="-1"></a>    <span class="at">mu =</span> m<span class="sc">$</span>last.par.best, <span class="at">tmb_sd =</span> sd_report_joint, <span class="at">n_sims =</span> n_sims</span>
+<span id="cb4-401"><a href="#cb4-401" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb4-402"><a href="#cb4-402" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-403"><a href="#cb4-403" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Change year_f to mean in every draw the same way as the point estimate</span></span>
+<span id="cb4-404"><a href="#cb4-404" aria-hidden="true" tabindex="-1"></a>  <span class="co"># (average across year_f within that draw, not the point estimate&#39;s mean)</span></span>
+<span id="cb4-405"><a href="#cb4-405" aria-hidden="true" tabindex="-1"></a>  n_year_terms <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="fu">str_starts</span>(<span class="fu">tidy</span>(m)<span class="sc">$</span>term, <span class="st">&quot;year_f&quot;</span>))</span>
+<span id="cb4-406"><a href="#cb4-406" aria-hidden="true" tabindex="-1"></a>  b_idx <span class="ot">&lt;-</span> <span class="fu">which</span>(<span class="fu">names</span>(m<span class="sc">$</span>last.par.best) <span class="sc">==</span> <span class="st">&quot;b_j&quot;</span>)[<span class="fu">seq_len</span>(n_year_terms)]</span>
+<span id="cb4-407"><a href="#cb4-407" aria-hidden="true" tabindex="-1"></a>  col_means <span class="ot">&lt;-</span> <span class="fu">colMeans</span>(t_draws[b_idx, , <span class="at">drop =</span> <span class="cn">FALSE</span>])</span>
+<span id="cb4-408"><a href="#cb4-408" aria-hidden="true" tabindex="-1"></a>  t_draws[b_idx, ] <span class="ot">&lt;-</span> <span class="fu">rep</span>(col_means, <span class="at">each =</span> <span class="fu">length</span>(b_idx))</span>
+<span id="cb4-409"><a href="#cb4-409" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-410"><a href="#cb4-410" aria-hidden="true" tabindex="-1"></a>  draws <span class="ot">&lt;-</span> purrr<span class="sc">::</span><span class="fu">array_branch</span>(t_draws, <span class="at">margin =</span> <span class="dv">2</span>)</span>
+<span id="cb4-411"><a href="#cb4-411" aria-hidden="true" tabindex="-1"></a>  rep_median <span class="ot">&lt;-</span> purrr<span class="sc">::</span><span class="fu">map</span>(draws, obj_median<span class="sc">$</span>report)</span>
+<span id="cb4-412"><a href="#cb4-412" aria-hidden="true" tabindex="-1"></a>  rep_env_low <span class="ot">&lt;-</span> purrr<span class="sc">::</span><span class="fu">map</span>(draws, obj_env_low<span class="sc">$</span>report)</span>
+<span id="cb4-413"><a href="#cb4-413" aria-hidden="true" tabindex="-1"></a>  rep_env_high <span class="ot">&lt;-</span> purrr<span class="sc">::</span><span class="fu">map</span>(draws, obj_env_high<span class="sc">$</span>report)</span>
+<span id="cb4-414"><a href="#cb4-414" aria-hidden="true" tabindex="-1"></a>  rep_temp_only <span class="ot">&lt;-</span> purrr<span class="sc">::</span><span class="fu">map</span>(draws, <span class="fu">attr</span>(comp_temp_only, <span class="st">&quot;obj&quot;</span>)<span class="sc">$</span>report)</span>
+<span id="cb4-415"><a href="#cb4-415" aria-hidden="true" tabindex="-1"></a>  rep_oxy_only <span class="ot">&lt;-</span> purrr<span class="sc">::</span><span class="fu">map</span>(draws, <span class="fu">attr</span>(comp_oxy_only, <span class="st">&quot;obj&quot;</span>)<span class="sc">$</span>report)</span>
 <span id="cb4-416"><a href="#cb4-416" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-417"><a href="#cb4-417" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Estimate index and eao</span></span>
-<span id="cb4-418"><a href="#cb4-418" aria-hidden="true" tabindex="-1"></a>  nd_real <span class="ot">&lt;-</span> pred_grid_i <span class="sc">|&gt;</span> <span class="fu">filter</span>(year <span class="sc">%in%</span> <span class="fu">unique</span>(dd<span class="sc">$</span>year) <span class="sc">&amp;</span> quarter <span class="sc">==</span> <span class="dv">4</span>)</span>
-<span id="cb4-419"><a href="#cb4-419" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-420"><a href="#cb4-420" aria-hidden="true" tabindex="-1"></a>  index_list[[i]] <span class="ot">&lt;-</span> <span class="fu">get_index</span>(m, <span class="at">newdata =</span> nd_real, <span class="at">area =</span> <span class="dv">3</span> <span class="sc">*</span> <span class="dv">3</span>) <span class="sc">|&gt;</span></span>
-<span id="cb4-421"><a href="#cb4-421" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
-<span id="cb4-422"><a href="#cb4-422" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-423"><a href="#cb4-423" aria-hidden="true" tabindex="-1"></a>  eao_list[[i]] <span class="ot">&lt;-</span> <span class="fu">get_eao</span>(m, <span class="at">newdata =</span> nd_real) <span class="sc">|&gt;</span></span>
-<span id="cb4-424"><a href="#cb4-424" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
-<span id="cb4-425"><a href="#cb4-425" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-417"><a href="#cb4-417" aria-hidden="true" tabindex="-1"></a>  occupancy_sims_list[[i]] <span class="ot">&lt;-</span> purrr<span class="sc">::</span><span class="fu">map_dfr</span>(<span class="fu">seq_len</span>(n_sims), <span class="cf">function</span>(s) {</span>
+<span id="cb4-418"><a href="#cb4-418" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Threshold recomputed per draw</span></span>
+<span id="cb4-419"><a href="#cb4-419" aria-hidden="true" tabindex="-1"></a>    est_median_s <span class="ot">&lt;-</span> <span class="fu">exp</span>(<span class="fu">eta_from_report</span>(rep_median[[s]], index_med))</span>
+<span id="cb4-420"><a href="#cb4-420" aria-hidden="true" tabindex="-1"></a>    thresh_s <span class="ot">&lt;-</span> <span class="fu">cumbio_thresh</span>(est_median_s, occ_prop)</span>
+<span id="cb4-421"><a href="#cb4-421" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-422"><a href="#cb4-422" aria-hidden="true" tabindex="-1"></a>    est_env_low_s <span class="ot">&lt;-</span> <span class="fu">exp</span>(<span class="fu">eta_from_report</span>(rep_env_low[[s]], index_med))</span>
+<span id="cb4-423"><a href="#cb4-423" aria-hidden="true" tabindex="-1"></a>    est_env_high_s <span class="ot">&lt;-</span> <span class="fu">exp</span>(<span class="fu">eta_from_report</span>(rep_env_high[[s]], index_med))</span>
+<span id="cb4-424"><a href="#cb4-424" aria-hidden="true" tabindex="-1"></a>    est_index_low_s <span class="ot">&lt;-</span> <span class="fu">exp</span>(<span class="fu">eta_from_report</span>(rep_median[[s]], index_low))</span>
+<span id="cb4-425"><a href="#cb4-425" aria-hidden="true" tabindex="-1"></a>    est_index_high_s <span class="ot">&lt;-</span> <span class="fu">exp</span>(<span class="fu">eta_from_report</span>(rep_median[[s]], index_high))</span>
 <span id="cb4-426"><a href="#cb4-426" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-427"><a href="#cb4-427" aria-hidden="true" tabindex="-1"></a><span class="co"># Save predictions</span></span>
-<span id="cb4-428"><a href="#cb4-428" aria-hidden="true" tabindex="-1"></a>preds <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(pred_list)</span>
-<span id="cb4-429"><a href="#cb4-429" aria-hidden="true" tabindex="-1"></a>preds_grid <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(pred_grid_list)</span>
-<span id="cb4-430"><a href="#cb4-430" aria-hidden="true" tabindex="-1"></a>res <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(res_list)</span>
-<span id="cb4-431"><a href="#cb4-431" aria-hidden="true" tabindex="-1"></a>coef <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(coef_list)</span>
-<span id="cb4-432"><a href="#cb4-432" aria-hidden="true" tabindex="-1"></a>scenario_preds <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(scenario_pred_list)</span>
-<span id="cb4-433"><a href="#cb4-433" aria-hidden="true" tabindex="-1"></a>occupancy_sims <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(occupancy_sims_list)</span>
-<span id="cb4-434"><a href="#cb4-434" aria-hidden="true" tabindex="-1"></a>index <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(index_list)</span>
-<span id="cb4-435"><a href="#cb4-435" aria-hidden="true" tabindex="-1"></a>eaos <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(eao_list)</span>
-<span id="cb4-436"><a href="#cb4-436" aria-hidden="true" tabindex="-1"></a>san <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(san_list)</span>
-<span id="cb4-437"><a href="#cb4-437" aria-hidden="true" tabindex="-1"></a>breakpt_profiles <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(profile_list)</span>
-<span id="cb4-438"><a href="#cb4-438" aria-hidden="true" tabindex="-1"></a>breakpt_estimates <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(breakpt_list)</span>
-<span id="cb4-439"><a href="#cb4-439" aria-hidden="true" tabindex="-1"></a>mix_weights <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(mix_weight_list)</span>
-<span id="cb4-440"><a href="#cb4-440" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-441"><a href="#cb4-441" aria-hidden="true" tabindex="-1"></a>san <span class="sc">|&gt;</span> <span class="fu">as.data.frame</span>()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb4-427"><a href="#cb4-427" aria-hidden="true" tabindex="-1"></a>    <span class="fu">bind_rows</span>(</span>
+<span id="cb4-428"><a href="#cb4-428" aria-hidden="true" tabindex="-1"></a>      <span class="fu">occ_delta</span>(est_env_high_s <span class="sc">&gt;=</span> thresh_s, est_env_low_s <span class="sc">&gt;=</span> thresh_s) <span class="sc">|&gt;</span></span>
+<span id="cb4-429"><a href="#cb4-429" aria-hidden="true" tabindex="-1"></a>        <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;environment&quot;</span>),</span>
+<span id="cb4-430"><a href="#cb4-430" aria-hidden="true" tabindex="-1"></a>      <span class="fu">occ_delta</span>(est_index_low_s <span class="sc">&gt;=</span> thresh_s, est_index_high_s <span class="sc">&gt;=</span> thresh_s) <span class="sc">|&gt;</span></span>
+<span id="cb4-431"><a href="#cb4-431" aria-hidden="true" tabindex="-1"></a>        <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;index&quot;</span>)</span>
+<span id="cb4-432"><a href="#cb4-432" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">|&gt;</span></span>
+<span id="cb4-433"><a href="#cb4-433" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(<span class="at">sim_index =</span> s)</span>
+<span id="cb4-434"><a href="#cb4-434" aria-hidden="true" tabindex="-1"></a>  }) <span class="sc">|&gt;</span></span>
+<span id="cb4-435"><a href="#cb4-435" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
+<span id="cb4-436"><a href="#cb4-436" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-437"><a href="#cb4-437" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Same draws and per-draw threshold, for the temperature-only and oxygen-only scenarios. Saved separately so the scenarios in occupancy_sims (used in 03) are unchanged</span></span>
+<span id="cb4-438"><a href="#cb4-438" aria-hidden="true" tabindex="-1"></a>  tempoxy_sims_list[[i]] <span class="ot">&lt;-</span> purrr<span class="sc">::</span><span class="fu">map_dfr</span>(<span class="fu">seq_len</span>(n_sims), <span class="cf">function</span>(s) {</span>
+<span id="cb4-439"><a href="#cb4-439" aria-hidden="true" tabindex="-1"></a>    thresh_s <span class="ot">&lt;-</span> <span class="fu">cumbio_thresh</span>(<span class="fu">exp</span>(<span class="fu">eta_from_report</span>(rep_median[[s]], index_med)), occ_prop)</span>
+<span id="cb4-440"><a href="#cb4-440" aria-hidden="true" tabindex="-1"></a>    occ_from_s <span class="ot">&lt;-</span> <span class="fu">exp</span>(<span class="fu">eta_from_report</span>(rep_env_high[[s]], index_med)) <span class="sc">&gt;=</span> thresh_s</span>
+<span id="cb4-441"><a href="#cb4-441" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-442"><a href="#cb4-442" aria-hidden="true" tabindex="-1"></a>    <span class="fu">bind_rows</span>(</span>
+<span id="cb4-443"><a href="#cb4-443" aria-hidden="true" tabindex="-1"></a>      <span class="fu">occ_delta</span>(occ_from_s, <span class="fu">exp</span>(<span class="fu">eta_from_report</span>(rep_temp_only[[s]], index_med)) <span class="sc">&gt;=</span> thresh_s) <span class="sc">|&gt;</span></span>
+<span id="cb4-444"><a href="#cb4-444" aria-hidden="true" tabindex="-1"></a>        <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;temperature&quot;</span>),</span>
+<span id="cb4-445"><a href="#cb4-445" aria-hidden="true" tabindex="-1"></a>      <span class="fu">occ_delta</span>(occ_from_s, <span class="fu">exp</span>(<span class="fu">eta_from_report</span>(rep_oxy_only[[s]], index_med)) <span class="sc">&gt;=</span> thresh_s) <span class="sc">|&gt;</span></span>
+<span id="cb4-446"><a href="#cb4-446" aria-hidden="true" tabindex="-1"></a>        <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;oxygen&quot;</span>),</span>
+<span id="cb4-447"><a href="#cb4-447" aria-hidden="true" tabindex="-1"></a>      <span class="fu">occ_delta</span>(occ_from_s, <span class="fu">exp</span>(<span class="fu">eta_from_report</span>(rep_env_low[[s]], index_med)) <span class="sc">&gt;=</span> thresh_s) <span class="sc">|&gt;</span></span>
+<span id="cb4-448"><a href="#cb4-448" aria-hidden="true" tabindex="-1"></a>        <span class="fu">mutate</span>(<span class="at">scenario =</span> <span class="st">&quot;environment&quot;</span>)</span>
+<span id="cb4-449"><a href="#cb4-449" aria-hidden="true" tabindex="-1"></a>    ) <span class="sc">|&gt;</span></span>
+<span id="cb4-450"><a href="#cb4-450" aria-hidden="true" tabindex="-1"></a>      <span class="fu">mutate</span>(<span class="at">sim_index =</span> s)</span>
+<span id="cb4-451"><a href="#cb4-451" aria-hidden="true" tabindex="-1"></a>  }) <span class="sc">|&gt;</span></span>
+<span id="cb4-452"><a href="#cb4-452" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
+<span id="cb4-453"><a href="#cb4-453" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-454"><a href="#cb4-454" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Estimate index and eao</span></span>
+<span id="cb4-455"><a href="#cb4-455" aria-hidden="true" tabindex="-1"></a>  nd_real <span class="ot">&lt;-</span> pred_grid_i <span class="sc">|&gt;</span> <span class="fu">filter</span>(year <span class="sc">%in%</span> <span class="fu">unique</span>(dd<span class="sc">$</span>year) <span class="sc">&amp;</span> quarter <span class="sc">==</span> <span class="dv">4</span>)</span>
+<span id="cb4-456"><a href="#cb4-456" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-457"><a href="#cb4-457" aria-hidden="true" tabindex="-1"></a>  index_list[[i]] <span class="ot">&lt;-</span> <span class="fu">get_index</span>(m, <span class="at">newdata =</span> nd_real, <span class="at">area =</span> <span class="dv">3</span> <span class="sc">*</span> <span class="dv">3</span>) <span class="sc">|&gt;</span></span>
+<span id="cb4-458"><a href="#cb4-458" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
+<span id="cb4-459"><a href="#cb4-459" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-460"><a href="#cb4-460" aria-hidden="true" tabindex="-1"></a>  eao_list[[i]] <span class="ot">&lt;-</span> <span class="fu">get_eao</span>(m, <span class="at">newdata =</span> nd_real) <span class="sc">|&gt;</span></span>
+<span id="cb4-461"><a href="#cb4-461" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">group =</span> i)</span>
+<span id="cb4-462"><a href="#cb4-462" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-463"><a href="#cb4-463" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-464"><a href="#cb4-464" aria-hidden="true" tabindex="-1"></a><span class="co"># Save predictions</span></span>
+<span id="cb4-465"><a href="#cb4-465" aria-hidden="true" tabindex="-1"></a>preds <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(pred_list)</span>
+<span id="cb4-466"><a href="#cb4-466" aria-hidden="true" tabindex="-1"></a>preds_grid <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(pred_grid_list)</span>
+<span id="cb4-467"><a href="#cb4-467" aria-hidden="true" tabindex="-1"></a>res <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(res_list)</span>
+<span id="cb4-468"><a href="#cb4-468" aria-hidden="true" tabindex="-1"></a>coef <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(coef_list)</span>
+<span id="cb4-469"><a href="#cb4-469" aria-hidden="true" tabindex="-1"></a>scenario_preds <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(scenario_pred_list)</span>
+<span id="cb4-470"><a href="#cb4-470" aria-hidden="true" tabindex="-1"></a>occupancy_sims <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(occupancy_sims_list)</span>
+<span id="cb4-471"><a href="#cb4-471" aria-hidden="true" tabindex="-1"></a>index <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(index_list)</span>
+<span id="cb4-472"><a href="#cb4-472" aria-hidden="true" tabindex="-1"></a>eaos <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(eao_list)</span>
+<span id="cb4-473"><a href="#cb4-473" aria-hidden="true" tabindex="-1"></a>san <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(san_list)</span>
+<span id="cb4-474"><a href="#cb4-474" aria-hidden="true" tabindex="-1"></a>breakpt_profiles <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(profile_list)</span>
+<span id="cb4-475"><a href="#cb4-475" aria-hidden="true" tabindex="-1"></a>breakpt_estimates <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(breakpt_list)</span>
+<span id="cb4-476"><a href="#cb4-476" aria-hidden="true" tabindex="-1"></a>mix_weights <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(mix_weight_list)</span>
+<span id="cb4-477"><a href="#cb4-477" aria-hidden="true" tabindex="-1"></a>tempoxy_point <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(tempoxy_point_list)</span>
+<span id="cb4-478"><a href="#cb4-478" aria-hidden="true" tabindex="-1"></a>tempoxy_sims <span class="ot">&lt;-</span> dplyr<span class="sc">::</span><span class="fu">bind_rows</span>(tempoxy_sims_list)</span>
+<span id="cb4-479"><a href="#cb4-479" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-480"><a href="#cb4-480" aria-hidden="true" tabindex="-1"></a>san <span class="sc">|&gt;</span> <span class="fu">as.data.frame</span>()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>   hessian_ok eigen_values_ok nlminb_ok range_ok gradients_ok se_magnitude_ok
 1        TRUE            TRUE      TRUE     TRUE         TRUE            TRUE
@@ -3845,22 +3884,114 @@ vertical-align: -.125em;
 <span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(eaos, <span class="fu">paste0</span>(home, <span class="st">&quot;/output/eaos_02_sdms.csv&quot;</span>))</span>
 <span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(breakpt_profiles, <span class="fu">paste0</span>(home, <span class="st">&quot;/output/breakpt_profiles_02_sdms.csv&quot;</span>))</span>
 <span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(breakpt_estimates, <span class="fu">paste0</span>(home, <span class="st">&quot;/output/breakpt_estimates_02_sdms.csv&quot;</span>))</span>
-<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(mix_weights, <span class="fu">paste0</span>(home, <span class="st">&quot;/output/breakpt_mix_weights_02_sdms.csv&quot;</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(mix_weights, <span class="fu">paste0</span>(home, <span class="st">&quot;/output/breakpt_mix_weights_02_sdms.csv&quot;</span>))</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(tempoxy_point, <span class="fu">paste0</span>(home, <span class="st">&quot;/output/tempoxy_point_02_sdms.csv&quot;</span>))</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(tempoxy_sims, <span class="fu">paste0</span>(home, <span class="st">&quot;/output/tempoxy_sims_02_sdms.csv&quot;</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+</section>
+<section id="net-change-in-area-occupied-due-to-temperature-and-oxygen" class="level2">
+<h2 class="anchored" data-anchor-id="net-change-in-area-occupied-due-to-temperature-and-oxygen">Net change in area occupied due to temperature and oxygen</h2>
+<p>Net change (%) in the area occupied when conditions change from cool and oxygen-rich to warm and oxygen-poor (environment), and when only temperature or only oxygen changes. Point estimates with the 2.5th and 97.5th percentiles of the 500 simulation draws, and the proportion of draws with a positive net change. The model is additive in temperature and oxygen, but the separate changes don’t sum to the joint change because occupancy is a threshold.</p>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>tempoxy_table <span class="ot">&lt;-</span> tempoxy_sims <span class="sc">|&gt;</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">lwr =</span> <span class="fu">quantile</span>(net, <span class="fl">0.025</span>),</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">upr =</span> <span class="fu">quantile</span>(net, <span class="fl">0.975</span>),</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">prop_pos =</span> <span class="fu">mean</span>(net <span class="sc">&gt;</span> <span class="dv">0</span>),</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">.by =</span> <span class="fu">c</span>(group, scenario)</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(tempoxy_point <span class="sc">|&gt;</span> <span class="fu">select</span>(group, scenario, net), <span class="at">by =</span> <span class="fu">c</span>(<span class="st">&quot;group&quot;</span>, <span class="st">&quot;scenario&quot;</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">value =</span> <span class="fu">sprintf</span>(<span class="st">&quot;%.0f [%.0f, %.0f] (%.2f)&quot;</span>, net, lwr, upr, prop_pos)) <span class="sc">|&gt;</span></span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(group, scenario, value) <span class="sc">|&gt;</span></span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> scenario, <span class="at">values_from =</span> value) <span class="sc">|&gt;</span></span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(group, temperature, oxygen, environment)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>summarise: now 18 rows and 5 columns, ungrouped
+select: dropped 3 variables (gain, loss, turnover)
+left_join: added one column (net)
+           &gt; rows only in summarise(tempoxy_sims,..   0
+           &gt; rows only in select(tempoxy_point, g.. ( 0)
+           &gt; matched rows                            18
+           &gt;                                        ====
+           &gt; rows total                              18
+mutate: new variable &#39;value&#39; (character) with 18 unique values and 0% NA
+select: dropped 4 variables (lwr, upr, prop_pos, net)
+pivot_wider: reorganized (scenario, value) into (temperature, oxygen, environment) [was 18x3, now 6x4]
+select: no changes</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(tempoxy_table)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="cell-output-display">
+<table class="table table-sm table-striped small">
+<colgroup>
+<col style="width: 22%">
+<col style="width: 23%">
+<col style="width: 27%">
+<col style="width: 27%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">group</th>
+<th style="text-align: left;">temperature</th>
+<th style="text-align: left;">oxygen</th>
+<th style="text-align: left;">environment</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">cod_adult</td>
+<td style="text-align: left;">4 [1, 7] (1.00)</td>
+<td style="text-align: left;">-20 [-22, -16] (0.00)</td>
+<td style="text-align: left;">-18 [-22, -14] (0.00)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">flounder_adult</td>
+<td style="text-align: left;">60 [53, 71] (1.00)</td>
+<td style="text-align: left;">-16 [-22, -14] (0.00)</td>
+<td style="text-align: left;">24 [15, 32] (1.00)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">plaice_adult</td>
+<td style="text-align: left;">19 [14, 25] (1.00)</td>
+<td style="text-align: left;">-8 [-11, -6] (0.00)</td>
+<td style="text-align: left;">9 [5, 14] (1.00)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">cod_juvenile</td>
+<td style="text-align: left;">22 [18, 28] (1.00)</td>
+<td style="text-align: left;">-22 [-28, -20] (0.00)</td>
+<td style="text-align: left;">-0 [-4, 4] (0.47)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">flounder_juvenile</td>
+<td style="text-align: left;">14 [6, 25] (1.00)</td>
+<td style="text-align: left;">-3 [-12, -1] (0.00)</td>
+<td style="text-align: left;">10 [-4, 19] (0.92)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">plaice_juvenile</td>
+<td style="text-align: left;">18 [8, 23] (1.00)</td>
+<td style="text-align: left;">-21 [-28, -15] (0.00)</td>
+<td style="text-align: left;">-8 [-18, -1] (0.02)</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(tempoxy_table, <span class="fu">paste0</span>(home, <span class="st">&quot;/output/tempoxy_table_02_sdms.csv&quot;</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
 <section id="plot-residuals" class="level2">
 <h2 class="anchored" data-anchor-id="plot-residuals">Plot residuals</h2>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Plot residuals</span></span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>res <span class="sc">|&gt;</span></span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">separate</span>(group, <span class="at">into =</span> <span class="fu">c</span>(<span class="st">&quot;common_name&quot;</span>, <span class="st">&quot;life_stage&quot;</span>), <span class="at">sep =</span> <span class="st">&quot;_&quot;</span>, <span class="at">remove =</span> <span class="cn">FALSE</span>) <span class="sc">|&gt;</span></span>
-<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">group2 =</span> <span class="fu">paste</span>(<span class="fu">str_to_sentence</span>(life_stage), common_name)) <span class="sc">|&gt;</span></span>
-<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(observed, expected)) <span class="sc">+</span></span>
-<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">color =</span> <span class="st">&quot;grey30&quot;</span>, <span class="at">shape =</span> <span class="dv">21</span>, <span class="at">size =</span> <span class="fl">0.5</span>) <span class="sc">+</span></span>
-<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_abline</span>(<span class="at">col =</span> <span class="st">&quot;tomato3&quot;</span>, <span class="at">linewidth =</span> <span class="fl">0.6</span>) <span class="sc">+</span></span>
-<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme</span>(<span class="at">aspect.ratio =</span> <span class="dv">1</span>) <span class="sc">+</span></span>
-<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="sc">~</span>group2) <span class="sc">+</span></span>
-<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;Observed&quot;</span>, <span class="at">y =</span> <span class="st">&quot;Expected&quot;</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Plot residuals</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>res <span class="sc">|&gt;</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">separate</span>(group, <span class="at">into =</span> <span class="fu">c</span>(<span class="st">&quot;common_name&quot;</span>, <span class="st">&quot;life_stage&quot;</span>), <span class="at">sep =</span> <span class="st">&quot;_&quot;</span>, <span class="at">remove =</span> <span class="cn">FALSE</span>) <span class="sc">|&gt;</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">group2 =</span> <span class="fu">paste</span>(<span class="fu">str_to_sentence</span>(life_stage), common_name)) <span class="sc">|&gt;</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(observed, expected)) <span class="sc">+</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">color =</span> <span class="st">&quot;grey30&quot;</span>, <span class="at">shape =</span> <span class="dv">21</span>, <span class="at">size =</span> <span class="fl">0.5</span>) <span class="sc">+</span></span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_abline</span>(<span class="at">col =</span> <span class="st">&quot;tomato3&quot;</span>, <span class="at">linewidth =</span> <span class="fl">0.6</span>) <span class="sc">+</span></span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme</span>(<span class="at">aspect.ratio =</span> <span class="dv">1</span>) <span class="sc">+</span></span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="sc">~</span>group2) <span class="sc">+</span></span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">&quot;Observed&quot;</span>, <span class="at">y =</span> <span class="st">&quot;Expected&quot;</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output cell-output-stderr">
 <pre><code>mutate: new variable &#39;group2&#39; (character) with 6 unique values and 0% NA</code></pre>
 </div>
@@ -3871,36 +4002,36 @@ vertical-align: -.125em;
 </figure>
 </div>
 </div>
-<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="fu">paste0</span>(home, <span class="st">&quot;/figures/supp/qq_sdm_02.pdf&quot;</span>), <span class="at">width =</span> <span class="dv">17</span>, <span class="at">height =</span> <span class="dv">14</span>, <span class="at">units =</span> <span class="st">&quot;cm&quot;</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="fu">paste0</span>(home, <span class="st">&quot;/figures/supp/qq_sdm_02.pdf&quot;</span>), <span class="at">width =</span> <span class="dv">17</span>, <span class="at">height =</span> <span class="dv">14</span>, <span class="at">units =</span> <span class="st">&quot;cm&quot;</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
 <section id="plot-predicted-density" class="level2">
 <h2 class="anchored" data-anchor-id="plot-predicted-density">Plot predicted density</h2>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Predicted density (quarter 4) in every other year, one supplementary figure per group with its own colour scale. est is on the link (log) scale. The colour scale is capped at the 99.9th percentile of the plotted densities, so a few extreme cells don&#39;t make the rest of the map dark; cells above the cap get the brightest colour</span></span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>density_years <span class="ot">&lt;-</span> <span class="fu">seq</span>(<span class="fu">min</span>(preds_grid<span class="sc">$</span>year), <span class="fu">max</span>(preds_grid<span class="sc">$</span>year), <span class="at">by =</span> <span class="dv">2</span>)</span>
-<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="fu">unique</span>(preds_grid<span class="sc">$</span>group)) {</span>
-<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>  dens_i <span class="ot">&lt;-</span> preds_grid <span class="sc">|&gt;</span></span>
-<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">filter</span>(group <span class="sc">==</span> i, quarter <span class="sc">==</span> <span class="dv">4</span>, year <span class="sc">%in%</span> density_years) <span class="sc">|&gt;</span></span>
-<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">density =</span> <span class="fu">exp</span>(est))</span>
-<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>  dens_cap <span class="ot">&lt;-</span> <span class="fu">quantile</span>(dens_i<span class="sc">$</span>density, <span class="fl">0.999</span>)</span>
-<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>  p <span class="ot">&lt;-</span> plot_map_fc <span class="sc">+</span></span>
-<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_raster</span>(<span class="at">data =</span> dens_i, <span class="fu">aes</span>(X <span class="sc">*</span> <span class="dv">1000</span>, Y <span class="sc">*</span> <span class="dv">1000</span>, <span class="at">fill =</span> density)) <span class="sc">+</span></span>
-<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_sf</span>(<span class="at">fill =</span> <span class="st">&quot;#E2E5E6&quot;</span>, <span class="at">color =</span> <span class="st">&quot;#787E7F&quot;</span>, <span class="at">linewidth =</span> <span class="fl">0.2</span>) <span class="sc">+</span></span>
-<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">scale_fill_viridis</span>(<span class="at">option =</span> <span class="st">&quot;magma&quot;</span>, <span class="at">trans =</span> <span class="st">&quot;sqrt&quot;</span>, <span class="at">limits =</span> <span class="fu">c</span>(<span class="dv">0</span>, dens_cap), <span class="at">oob =</span> scales<span class="sc">::</span>squish) <span class="sc">+</span></span>
-<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Longitude breaks 3° apart so the labels don&#39;t overlap in the narrow panels; limits keep the map extent from plot_map_fc</span></span>
-<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>    <span class="fu">scale_x_continuous</span>(<span class="at">limits =</span> <span class="fu">c</span>(xmin2, xmax2), <span class="at">breaks =</span> <span class="fu">c</span>(<span class="dv">13</span>, <span class="dv">16</span>, <span class="dv">19</span>)) <span class="sc">+</span></span>
-<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a>    <span class="fu">facet_wrap</span>(<span class="sc">~</span>year, <span class="at">ncol =</span> <span class="dv">4</span>) <span class="sc">+</span></span>
-<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a>    <span class="fu">labs</span>(<span class="at">fill =</span> <span class="fu">expression</span>(<span class="st">&quot;Density (kg/km&quot;</span><span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> <span class="st">&quot;)&quot;</span>), <span class="at">title =</span> <span class="fu">str_to_sentence</span>(<span class="fu">str_replace</span>(i, <span class="st">&quot;_&quot;</span>, <span class="st">&quot; &quot;</span>))) <span class="sc">+</span></span>
-<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a>    <span class="fu">theme</span>(<span class="at">legend.key.width =</span> <span class="fu">unit</span>(<span class="dv">4</span>, <span class="st">&quot;line&quot;</span>))</span>
-<span id="cb16-20"><a href="#cb16-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-21"><a href="#cb16-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(p)</span>
-<span id="cb16-22"><a href="#cb16-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-23"><a href="#cb16-23" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggsave</span>(<span class="fu">paste0</span>(home, <span class="st">&quot;/figures/supp/density_&quot;</span>, i, <span class="st">&quot;.pdf&quot;</span>), p, <span class="at">width =</span> <span class="dv">17</span>, <span class="at">height =</span> <span class="dv">20</span>, <span class="at">units =</span> <span class="st">&quot;cm&quot;</span>)</span>
-<span id="cb16-24"><a href="#cb16-24" aria-hidden="true" tabindex="-1"></a>}</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Predicted density (quarter 4) in every other year, one supplementary figure per group with its own colour scale. est is on the link (log) scale. The colour scale is capped at the 99.9th percentile of the plotted densities, so a few extreme cells don&#39;t make the rest of the map dark; cells above the cap get the brightest colour</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>density_years <span class="ot">&lt;-</span> <span class="fu">seq</span>(<span class="fu">min</span>(preds_grid<span class="sc">$</span>year), <span class="fu">max</span>(preds_grid<span class="sc">$</span>year), <span class="at">by =</span> <span class="dv">2</span>)</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="fu">unique</span>(preds_grid<span class="sc">$</span>group)) {</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>  dens_i <span class="ot">&lt;-</span> preds_grid <span class="sc">|&gt;</span></span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">filter</span>(group <span class="sc">==</span> i, quarter <span class="sc">==</span> <span class="dv">4</span>, year <span class="sc">%in%</span> density_years) <span class="sc">|&gt;</span></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">density =</span> <span class="fu">exp</span>(est))</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>  dens_cap <span class="ot">&lt;-</span> <span class="fu">quantile</span>(dens_i<span class="sc">$</span>density, <span class="fl">0.999</span>)</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>  p <span class="ot">&lt;-</span> plot_map_fc <span class="sc">+</span></span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_raster</span>(<span class="at">data =</span> dens_i, <span class="fu">aes</span>(X <span class="sc">*</span> <span class="dv">1000</span>, Y <span class="sc">*</span> <span class="dv">1000</span>, <span class="at">fill =</span> density)) <span class="sc">+</span></span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_sf</span>(<span class="at">fill =</span> <span class="st">&quot;#E2E5E6&quot;</span>, <span class="at">color =</span> <span class="st">&quot;#787E7F&quot;</span>, <span class="at">linewidth =</span> <span class="fl">0.2</span>) <span class="sc">+</span></span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">scale_fill_viridis</span>(<span class="at">option =</span> <span class="st">&quot;magma&quot;</span>, <span class="at">trans =</span> <span class="st">&quot;sqrt&quot;</span>, <span class="at">limits =</span> <span class="fu">c</span>(<span class="dv">0</span>, dens_cap), <span class="at">oob =</span> scales<span class="sc">::</span>squish) <span class="sc">+</span></span>
+<span id="cb20-15"><a href="#cb20-15" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Longitude breaks 3° apart so the labels don&#39;t overlap in the narrow panels; limits keep the map extent from plot_map_fc</span></span>
+<span id="cb20-16"><a href="#cb20-16" aria-hidden="true" tabindex="-1"></a>    <span class="fu">scale_x_continuous</span>(<span class="at">limits =</span> <span class="fu">c</span>(xmin2, xmax2), <span class="at">breaks =</span> <span class="fu">c</span>(<span class="dv">13</span>, <span class="dv">16</span>, <span class="dv">19</span>)) <span class="sc">+</span></span>
+<span id="cb20-17"><a href="#cb20-17" aria-hidden="true" tabindex="-1"></a>    <span class="fu">facet_wrap</span>(<span class="sc">~</span>year, <span class="at">ncol =</span> <span class="dv">4</span>) <span class="sc">+</span></span>
+<span id="cb20-18"><a href="#cb20-18" aria-hidden="true" tabindex="-1"></a>    <span class="fu">labs</span>(<span class="at">fill =</span> <span class="fu">expression</span>(<span class="st">&quot;Density (kg/km&quot;</span><span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> <span class="st">&quot;)&quot;</span>), <span class="at">title =</span> <span class="fu">str_to_sentence</span>(<span class="fu">str_replace</span>(i, <span class="st">&quot;_&quot;</span>, <span class="st">&quot; &quot;</span>))) <span class="sc">+</span></span>
+<span id="cb20-19"><a href="#cb20-19" aria-hidden="true" tabindex="-1"></a>    <span class="fu">theme</span>(<span class="at">legend.key.width =</span> <span class="fu">unit</span>(<span class="dv">4</span>, <span class="st">&quot;line&quot;</span>))</span>
+<span id="cb20-20"><a href="#cb20-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-21"><a href="#cb20-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(p)</span>
+<span id="cb20-22"><a href="#cb20-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-23"><a href="#cb20-23" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggsave</span>(<span class="fu">paste0</span>(home, <span class="st">&quot;/figures/supp/density_&quot;</span>, i, <span class="st">&quot;.pdf&quot;</span>), p, <span class="at">width =</span> <span class="dv">17</span>, <span class="at">height =</span> <span class="dv">20</span>, <span class="at">units =</span> <span class="st">&quot;cm&quot;</span>)</span>
+<span id="cb20-24"><a href="#cb20-24" aria-hidden="true" tabindex="-1"></a>}</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -3945,7 +4076,7 @@ vertical-align: -.125em;
 </div>
 </div>
 <div class="cell" data-layout-align="center">
-<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">knit_exit</span>()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">knit_exit</span>()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
 
