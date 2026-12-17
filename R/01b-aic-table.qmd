@@ -32,6 +32,8 @@ library(ggsidekick); theme_set(theme_sleek())
 
 # Set path
 home <- here::here()
+
+source(here::here("R/functions/group-labels.R"))
 ```
 
 ## Plot AIC
@@ -57,10 +59,7 @@ aic <- read_csv(paste0(home, "/output/data_aic_01.csv")) |>
   mutate(delta_aic = AIC - min(AIC),
          Favoured = ifelse(delta_aic < 2, "Y", "N")) |> 
   ungroup() |> 
-  separate(group, into = c("species", "life_stage")) |> 
-  mutate(species = str_to_title(species),
-         life_stage = str_to_title(life_stage)) |> 
-  mutate(group2 = paste(species, life_stage))
+  add_group2()
   
 order <- unique(aic$formula)
 
