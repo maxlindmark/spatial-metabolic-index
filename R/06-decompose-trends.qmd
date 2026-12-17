@@ -1,0 +1,347 @@
+---
+title: "Decompose trends in the distribution into environment, abundance and unexplained components"
+author: "Max Lindmark"
+date: today
+date-format: iso
+toc: true
+format:
+  html:
+    page-layout: full
+    embed-resources: true
+knitr:
+  opts_chunk:
+    fig.align: center
+    out-width: 100%
+editor: source
+---
+
+## Intro
+
+Refit the final model from "02-fit-sdms-conditional.qmd" (selected model with the biomass index as a spatially varying coefficient), and split the predicted log density in quarter 4 into three components: temperature, oxygen and salinity (fixed effects), abundance (the spatially varying coefficient times the biomass index) and unexplained (the spatiotemporal random field).
+
+The model reports the abundance and unexplained components directly, but the fixed effects only as a sum. The contribution of one variable, such as temperature, is therefore the fixed-effect prediction with its observed values minus the prediction with it held constant over years in each cell (at its mean). This is the same as multiplying its coefficients by its values, but avoids coding the breakpoint function by hand.
+
+In each grid cell, the trend over 1993-2023 of each component is the slope of a linear regression on year (per decade). Components that do not change over time (depth, the spatial random field) have a slope of 0, and components that change equally in all cells (year effects) do not affect the spread of the slopes across cells. The standard deviation across cells of the slopes of a component is therefore how much it redistributed biomass density.
+
+Uncertainty is from draws of the fixed and random effects from the joint precision matrix (as for the occupancy simulations in 02), conditional on the estimated oxygen breakpoint.
+
+## Load packages & source functions
+
+```{r load libraries}
+#| message: false
+#| warning: false
+
+library(tidyverse)
+library(tidylog)
+library(sdmTMB)
+library(RColorBrewer)
+library(ggstats)
+library(here)
+
+# Source code for map plots
+source(here::here("R/functions/map-plot.R"))
+source(here::here("R/functions/group-labels.R"))
+
+# Set path
+home <- here::here()
+```
+
+## Read data
+
+```{r read data}
+#| message: false
+#| warning: false
+
+d <- read_csv(paste0(home, "/data/clean/catch_clean.csv")) |>
+  add_utm_columns(ll_names = c("lon", "lat")) |>
+  mutate(life_stage = ifelse(str_ends(group, "juvenile"), "juvenile", "adult")) |>
+  filter(!group %in% c("whiting_all", "turbot_all", "dab_all"))
+```
+
+## Scale variables
+
+```{r}
+#| message: false
+#| warning: false
+
+pred_grid <- bind_rows(
+  read_csv(paste0(home, "/data/clean/pred_grid_(1_2).csv")),
+  read_csv(paste0(home, "/data/clean/pred_grid_(2_2).csv"))
+)
+
+pred_grid <- pred_grid |>
+  mutate(
+    temp_sc = (temp - mean(temp)) / sd(temp),
+    temp_sq = temp_sc^2,
+    oxy_sc = (oxy - mean(oxy)) / sd(oxy),
+    oxy_sq = oxy_sc^2,
+    sal_sc = (sal - mean(sal)) / sd(sal),
+    depth_sc = (depth - mean(depth)) / sd(depth),
+    depth_sq = depth_sc * depth_sc,
+    month_f = as.factor(month),
+    year_f = as.factor(year)
+  )
+
+d <- d |>
+  mutate(
+    temp_sc = (temp - mean(pred_grid$temp)) / sd(pred_grid$temp),
+    temp_sq = temp_sc^2,
+    oxy_sc = (oxy - mean(pred_grid$oxy)) / sd(pred_grid$oxy),
+    oxy_sq = oxy_sc^2,
+    sal_sc = (sal - mean(pred_grid$sal)) / sd(pred_grid$sal),
+    depth_sc = (depth - mean(pred_grid$depth)) / sd(pred_grid$depth),
+    depth_sq = depth_sc * depth_sc,
+    month_f = as.factor(month),
+    year_f = as.factor(year)
+  )
+
+# Quarter 4 grid, sorted by year and then cell, so that a vector of predictions reshapes to a matrix with one row per cell and one column per year
+grid_q4 <- pred_grid |>
+  filter(quarter == 4) |>
+  arrange(year, X, Y)
+
+cells <- grid_q4 |>
+  filter(year == min(year)) |>
+  dplyr::select(X, Y)
+n_cells <- nrow(cells)
+years <- sort(unique(grid_q4$year))
+
+# Every cell has one row per year, so the reshaping below is valid
+stopifnot(nrow(grid_q4) == n_cells * length(years))
+
+# Grids with one variable held at its mean over years in each cell (the squared term is recalculated from the held value)
+hold_var <- function(nd, v) {
+  nd <- nd |> mutate(across(all_of(v), mean), .by = c(X, Y))
+  if (v == "temp_sc") nd <- nd |> mutate(temp_sq = temp_sc^2)
+  nd
+}
+
+# Per-cell slope on year (per decade) of a vector of predictions ordered as grid_q4: the matrix product with these weights is the least-squares slope in each row
+slope_w <- 10 * (years - mean(years)) / sum((years - mean(years))^2)
+cell_slopes <- function(v) as.vector(matrix(v, nrow = n_cells) %*% slope_w)
+
+n_sims <- 200
+```
+
+## Fit models and decompose trends
+
+```{r}
+#| message: false
+#| warning: false
+
+# As in 02
+fit_one <- function(rhs, priors, dd, mesh, spatial_varying = NULL) {
+  form <- as.formula(paste0(
+    "density ~ 0 + year_f + (1|month_f)",
+    " + sal_sc + depth_sc + depth_sq + ", rhs
+  ))
+  if (str_detect(rhs, "breakpt\\(")) {
+    p <- profile_breakpt(form,
+      data = dd,
+      mesh = mesh,
+      family = tweedie(link = "log"),
+      spatiotemporal = "iid",
+      spatial = "on",
+      spatial_varying = spatial_varying,
+      time = "year",
+      priors = priors
+    )
+    return(p$fit)
+  }
+  fit <- sdmTMB(form,
+    data = dd,
+    mesh = mesh,
+    family = tweedie(link = "log"),
+    spatiotemporal = "iid",
+    spatial = "on",
+    spatial_varying = spatial_varying,
+    time = "year",
+    priors = priors
+  )
+  run_extra_optimization(fit)
+}
+
+slope_list <- list()
+sd_draw_list <- list()
+
+for (i in unique(d$group)) {
+  print(paste(i, Sys.time()))
+  set.seed(99)
+
+  dd <- d |> filter(group == i)
+
+  mesh <- make_mesh(dd, xy_cols = c("X", "Y"), cutoff = 15)
+
+  # Fit the AIC-selected model, estimate a biomass index, refit with the index as SVC (as in 02)
+  bundle <- readRDS(paste0(home, "/output/model01_", i, ".rds"))
+
+  m_base <- fit_one(bundle$rhs, bundle$priors, dd, mesh)
+
+  ind <- get_index(m_base,
+    newdata = pred_grid |> filter(quarter == 4),
+    area = 3 * 3
+  ) |>
+    mutate(index_sc = as.vector(scale(log_est)))
+
+  dd_index <- dd |> left_join(ind |> dplyr::select(year, index_sc), by = "year")
+
+  m <- fit_one(bundle$rhs, bundle$priors, dd_index, mesh,
+    spatial_varying = ~ 0 + index_sc
+  )
+  print(sanity(m))
+
+  nd <- grid_q4 |> left_join(ind |> dplyr::select(year, index_sc), by = "year")
+
+  # TMB objects projecting onto the observed grid and onto the grids with each variable held at its cell mean. The same parameter vector can be reported through all of them
+  get_obj <- function(newdata) predict(m, newdata = newdata, return_tmb_object = TRUE)$obj
+  obj_obs <- get_obj(nd)
+  obj_hold <- list(
+    Temperature = get_obj(hold_var(nd, "temp_sc")),
+    Oxygen = get_obj(hold_var(nd, "oxy_sc")),
+    Salinity = get_obj(hold_var(nd, "sal_sc"))
+  )
+
+  # Per-cell slopes of each component for one parameter vector
+  component_slopes <- function(par) {
+    r <- obj_obs$report(par)
+    fe <- as.numeric(r$proj_fe)
+    total <- as.numeric(r$proj_eta)
+    abundance <- as.numeric(r$proj_zeta_s_A[, 1, 1]) * nd$index_sc
+    unexplained <- as.numeric(r$proj_epsilon_st_A_vec)
+    env <- purrr::map(obj_hold, \(o) fe - as.numeric(o$report(par)$proj_fe))
+    out <- tibble(
+      Total = cell_slopes(total),
+      Temperature = cell_slopes(env$Temperature),
+      Oxygen = cell_slopes(env$Oxygen),
+      Salinity = cell_slopes(env$Salinity),
+      Environment = cell_slopes(env$Temperature + env$Oxygen + env$Salinity),
+      Abundance = cell_slopes(abundance),
+      Unexplained = cell_slopes(unexplained)
+    )
+    # The components add up to the total, apart from slopes that are the same in all cells (year effects)
+    resid <- out$Total - out$Environment - out$Abundance - out$Unexplained
+    stopifnot(sd(resid) < 1e-6)
+    out
+  }
+
+  # Point estimate, for the maps
+  slope_list[[i]] <- bind_cols(cells, component_slopes(m$last.par.best)) |>
+    mutate(group = i)
+
+  # Draws from the joint precision matrix, keeping only the standard deviation across cells of each component
+  t_draws <- sdmTMB:::rmvnorm_prec(
+    mu = m$last.par.best, tmb_sd = m$sd_report, n_sims = n_sims
+  )
+  sd_draw_list[[i]] <- purrr::map_dfr(seq_len(n_sims), function(s) {
+    component_slopes(t_draws[, s]) |>
+      summarise(across(everything(), sd)) |>
+      mutate(sim = s)
+  }) |>
+    mutate(group = i)
+
+  rm(obj_obs, obj_hold, t_draws, m, m_base)
+  gc()
+}
+
+slopes <- bind_rows(slope_list)
+sd_draws <- bind_rows(sd_draw_list)
+
+# Per-cell slopes (point estimate) and the standard deviation across cells of each component in every draw
+write_csv(slopes, paste0(home, "/output/trend_slopes_06.csv"))
+write_csv(sd_draws, paste0(home, "/output/trend_sd_draws_06.csv"))
+```
+
+## Read
+
+```{r}
+slopes <- read_csv(paste0(home, "/output/trend_slopes_06.csv"))
+sd_draws <- read_csv(paste0(home, "/output/trend_sd_draws_06.csv"))
+```
+
+
+## Summarise
+
+```{r}
+components <- c("Total", "Temperature", "Oxygen", "Salinity", "Abundance", "Unexplained")
+
+# Median and 95% interval across draws of the standard deviation across cells of the slopes of each component. The predicted random fields are shrunk towards 0, so the standard deviation of the slopes at the point estimate would understate the spread of the random field components
+sd_summary <- sd_draws |>
+  pivot_longer(-c(group, sim), names_to = "component", values_to = "sd") |>
+  summarise(
+    estimate = median(sd),
+    conf.low = quantile(sd, 0.025),
+    conf.high = quantile(sd, 0.975),
+    .by = c(group, component)
+  ) |>
+  add_group2()
+
+sd_summary |>
+  dplyr::select(group2, component, estimate, conf.low, conf.high) |>
+  mutate(across(where(is.numeric), \(x) round(x, 3))) |>
+  arrange(group2, factor(component, levels = c(components, "Environment"))) |>
+  print(n = 50)
+```
+
+## Plot decomposition
+
+```{r}
+#| fig-height: 6
+
+pal <- brewer.pal(8, "Dark2")
+cols <- c(
+  Total = "grey10", Temperature = pal[4], Oxygen = pal[1], Salinity = pal[3],
+  Abundance = pal[2], Unexplained = "grey60"
+)
+
+sd_summary |>
+  filter(component %in% components) |>
+  mutate(
+    group2 = fct_rev(group2),
+    component = factor(component, levels = rev(components))
+  ) |>
+  ggplot(aes(estimate, group2, xmin = conf.low, xmax = conf.high, color = component)) +
+  geom_stripped_rows(aes(y = group2), inherit.aes = FALSE) +
+  geom_point(position = position_dodge(width = 0.8), size = 1.8) +
+  geom_errorbar(width = 0, position = position_dodge(width = 0.8), alpha = 0.5) +
+  scale_color_manual(values = cols, breaks = names(cols)) +
+  labs(x = "SD across grid cells of the trend in log density (per decade)", y = NULL, color = NULL) +
+  theme(legend.position = "bottom") +
+  guides(color = guide_legend(nrow = 1))
+
+ggsave(paste0(home, "/figures/trend_decomposition.pdf"), width = 18, height = 9, units = "cm")
+```
+
+## Plot maps
+
+```{r}
+#| fig-height: 12
+
+pal_div <- brewer.pal(11, "RdYlBu")
+
+# Slopes centred on their mean across cells within each group and component, so the maps show redistribution only
+slopes_map <- slopes |>
+  dplyr::select(X, Y, group, Total, Environment, Abundance, Unexplained) |>
+  pivot_longer(c(Total, Environment, Abundance, Unexplained), names_to = "component", values_to = "slope") |>
+  mutate(slope = slope - mean(slope), .by = c(group, component)) |>
+  add_group2() |>
+  mutate(component = factor(component, levels = c("Total", "Environment", "Abundance", "Unexplained")))
+
+lim <- quantile(abs(slopes_map$slope), 0.99)
+
+plot_map_fc +
+  geom_tile(
+    data = slopes_map |> mutate(X = X * 1000, Y = Y * 1000),
+    aes(X, Y, fill = slope), width = 3000, height = 3000, inherit.aes = FALSE
+  ) +
+  geom_sf(fill = "#E2E5E6", color = "#787E7F", linewidth = 0.2) +
+  facet_grid(group2 ~ component) +
+  scale_fill_gradient2(
+    low = pal_div[1], mid = "grey97", high = pal_div[11],
+    limits = c(-lim, lim), oob = scales::squish,
+    name = "Trend in log density relative to the area-wide trend (per decade)"
+  ) +
+  scale_x_continuous(limits = c(xmin2, xmax2), breaks = c(14, 18)) +
+  theme(legend.key.width = unit(3, "line"))
+
+ggsave(paste0(home, "/figures/trend_maps.pdf"), width = 18, height = 21, units = "cm")
+```

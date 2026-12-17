@@ -1,0 +1,158 @@
+---
+title: "Spatially varying coefficient of the biomass index or of year for plaice"
+author: "Max Lindmark"
+date: today
+date-format: iso
+toc: true
+format:
+  html:
+    page-layout: full
+    embed-resources: true
+knitr:
+  opts_chunk:
+    fig.align: center
+    out-width: 100%
+editor: source
+---
+
+## Intro
+
+The biomass index of plaice increased almost steadily over the study period, so the spatially varying coefficient of the biomass index in the final model may capture a spatial trend over time rather than an effect of abundance. Here we fit the selected model for adult and juvenile plaice without a spatially varying coefficient, with the (log, scaled) biomass index as the spatially varying coefficient (the final model, as in 02), and with scaled year as the spatially varying coefficient, and compare them using AIC.
+
+## Load packages & source functions
+
+```{r load libraries}
+#| message: false
+#| warning: false
+
+library(tidyverse)
+library(tidylog)
+library(sdmTMB)
+library(here)
+
+# Set path
+home <- here::here()
+```
+
+## Read data
+
+```{r read data}
+#| message: false
+#| warning: false
+
+d <- read_csv(paste0(home, "/data/clean/catch_clean.csv")) |>
+  add_utm_columns(ll_names = c("lon", "lat"))
+```
+
+## Scale variables
+
+```{r}
+#| message: false
+#| warning: false
+
+pred_grid <- bind_rows(
+  read_csv(paste0(home, "/data/clean/pred_grid_(1_2).csv")),
+  read_csv(paste0(home, "/data/clean/pred_grid_(2_2).csv"))
+)
+
+sc <- function(x, v) (x - mean(pred_grid[[v]])) / sd(pred_grid[[v]])
+
+add_sc <- function(df) {
+  df |>
+    mutate(
+      temp_sc = sc(temp, "temp"),
+      temp_sq = temp_sc^2,
+      oxy_sc = sc(oxy, "oxy"),
+      sal_sc = sc(sal, "sal"),
+      depth_sc = sc(depth, "depth"),
+      depth_sq = depth_sc^2,
+      month_f = as.factor(month),
+      year_f = as.factor(year)
+    )
+}
+
+d <- add_sc(d)
+pred_grid <- add_sc(pred_grid)
+```
+
+## Fit models
+
+```{r}
+#| message: false
+#| warning: false
+
+res <- list()
+
+for (i in c("plaice_adult", "plaice_juvenile")) {
+  print(paste(i, Sys.time()))
+
+  dd <- d |> filter(group == i)
+
+  mesh <- make_mesh(dd, xy_cols = c("X", "Y"), cutoff = 15)
+
+  # Selected model from 01
+  bundle <- readRDS(paste0(home, "/output/model01_", i, ".rds"))
+
+  form <- as.formula(paste0(
+    "density ~ 0 + year_f + (1|month_f) + sal_sc + depth_sc + depth_sq + ",
+    bundle$rhs
+  ))
+
+  fit_p <- function(data, sv = NULL) {
+    profile_breakpt(form,
+      data = data,
+      mesh = mesh,
+      family = tweedie(link = "log"),
+      spatiotemporal = "iid",
+      spatial = "on",
+      spatial_varying = sv,
+      time = "year",
+      priors = bundle$priors
+    )
+  }
+
+  # Without a spatially varying coefficient, and the biomass index from it (as in 02)
+  m_none <- fit_p(dd)
+
+  ind <- get_index(m_none$fit,
+    newdata = pred_grid |> filter(quarter == 4),
+    area = 3 * 3
+  ) |>
+    mutate(index_sc = as.vector(scale(log_est)))
+
+  yrs <- tibble(year = sort(unique(dd$year))) |>
+    mutate(year_sc = as.vector(scale(year)))
+
+  dd2 <- dd |>
+    left_join(ind |> dplyr::select(year, index_sc), by = "year") |>
+    left_join(yrs, by = "year")
+
+  m_index <- fit_p(dd2, ~ 0 + index_sc)
+  m_year <- fit_p(dd2, ~ 0 + year_sc)
+
+  sigma_z <- function(m) tidy(m$fit, "ran_pars") |> filter(term == "sigma_Z") |> pull(estimate)
+
+  res[[i]] <- tibble(
+    group = i,
+    cor_index_year = cor(ind$index_sc, ind$year),
+    aic_none = AIC(m_none),
+    aic_index = AIC(m_index),
+    aic_year = AIC(m_year),
+    sigma_z_index = sigma_z(m_index),
+    sigma_z_year = sigma_z(m_year)
+  )
+}
+```
+
+## Compare
+
+```{r}
+bind_rows(res) |>
+  mutate(
+    d_none = aic_none - pmin(aic_none, aic_index, aic_year),
+    d_index = aic_index - pmin(aic_none, aic_index, aic_year),
+    d_year = aic_year - pmin(aic_none, aic_index, aic_year)
+  ) |>
+  mutate(across(where(is.numeric), \(x) round(x, 2))) |>
+  as.data.frame()
+```

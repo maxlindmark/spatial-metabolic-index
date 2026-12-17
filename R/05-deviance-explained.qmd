@@ -1,0 +1,202 @@
+---
+title: "Deviance explained by temperature and oxygen"
+author: "Max Lindmark"
+date: today
+date-format: iso
+toc: true
+format:
+  html:
+    page-layout: full
+    embed-resources: true
+knitr:
+  opts_chunk:
+    fig.align: center
+    out-width: 100%
+editor: source
+---
+
+## Intro
+
+For each group, calculate the deviance explained by the final model from "02-fit-sdms-conditional.qmd" (the selected model from "01-fit-sdms-aic.qmd" with the biomass index as a spatially varying coefficient), and the gain from temperature and oxygen, using `sdmTMB::compare_deviance()`. 
+
+## Load packages
+
+```{r load libraries}
+#| message: false
+#| warning: false
+
+library(tidyverse)
+library(tidylog)
+library(sdmTMB)
+library(here)
+
+# Set path
+home <- here::here()
+```
+
+## Read data
+
+```{r read data}
+#| message: false
+#| warning: false
+
+d <- read_csv(paste0(home, "/data/clean/catch_clean.csv")) |>
+  add_utm_columns(ll_names = c("lon", "lat")) |>
+  filter(!group %in% c("whiting_all", "turbot_all", "dab_all"))
+```
+
+## Scale variables
+
+```{r}
+#| message: false
+#| warning: false
+
+pred_grid <- bind_rows(
+  read_csv(paste0(home, "/data/clean/pred_grid_(1_2).csv")),
+  read_csv(paste0(home, "/data/clean/pred_grid_(2_2).csv"))
+)
+
+# Scale with the mean and SD of the prediction grid, as in 01 and 02. The grid is needed for the biomass index
+pred_grid <- pred_grid |>
+  mutate(
+    temp_sc = (temp - mean(temp)) / sd(temp),
+    temp_sq = temp_sc^2,
+    oxy_sc = (oxy - mean(oxy)) / sd(oxy),
+    oxy_sq = oxy_sc^2,
+    sal_sc = (sal - mean(sal)) / sd(sal),
+    depth_sc = (depth - mean(depth)) / sd(depth),
+    depth_sq = depth_sc * depth_sc,
+    month_f = as.factor(month),
+    year_f = as.factor(year)
+  )
+
+d <- d |>
+  mutate(
+    temp_sc = (temp - mean(pred_grid$temp)) / sd(pred_grid$temp),
+    temp_sq = temp_sc^2,
+    oxy_sc = (oxy - mean(pred_grid$oxy)) / sd(pred_grid$oxy),
+    oxy_sq = oxy_sc^2,
+    sal_sc = (sal - mean(pred_grid$sal)) / sd(pred_grid$sal),
+    depth_sc = (depth - mean(pred_grid$depth)) / sd(pred_grid$depth),
+    depth_sq = depth_sc * depth_sc,
+    month_f = as.factor(month),
+    year_f = as.factor(year)
+  )
+```
+
+## Calculate deviance explained
+
+```{r}
+#| message: false
+#| warning: false
+
+dev_list <- list()
+
+for (i in unique(d$group)) {
+  print(i)
+
+  dd <- d |> filter(group == i)
+
+  mesh <- make_mesh(dd, xy_cols = c("X", "Y"), cutoff = 15)
+
+  # Selected model from 01
+  bundle <- readRDS(paste0(home, "/output/model01_", i, ".rds"))
+
+  base <- "density ~ 0 + year_f + (1|month_f) + sal_sc + depth_sc + depth_sq"
+  form_env <- as.formula(paste(base, "+", bundle$rhs))
+  form_noenv <- as.formula(base)
+
+  # Intercept-only model without random effects, the reference for deviance explained. Fit inside compare_deviance() with the Tweedie p of the most complex model
+  fit0 <- sdmTMB(density ~ 1,
+    data = dd,
+    family = tweedie(),
+    spatial = "off",
+    do_fit = FALSE
+  )
+
+  # With spatial and spatiotemporal random fields and the spatially varying coefficient of the biomass index, fit in two steps as in 02. The breakpoint is estimated by profile likelihood, and the fit with the breakpoint fixed at its best value is used
+  fit_base <- profile_breakpt(form_env,
+    data = dd,
+    mesh = mesh,
+    family = tweedie(),
+    spatiotemporal = "iid",
+    spatial = "on",
+    time = "year",
+    priors = bundle$priors
+  )$fit
+
+  ind <- get_index(fit_base,
+    newdata = pred_grid |> filter(quarter == 4),
+    area = 3 * 3
+  ) |>
+    mutate(index_sc = as.vector(scale(log_est)))
+
+  dd_index <- dd |> left_join(ind |> dplyr::select(year, index_sc), by = "year")
+
+  fit_env <- profile_breakpt(form_env,
+    data = dd_index,
+    mesh = mesh,
+    family = tweedie(),
+    spatiotemporal = "iid",
+    spatial = "on",
+    spatial_varying = ~ 0 + index_sc,
+    time = "year",
+    priors = bundle$priors
+  )$fit
+
+  fit_noenv <- sdmTMB(form_noenv,
+    data = dd_index,
+    mesh = mesh,
+    family = tweedie(),
+    spatiotemporal = "iid",
+    spatial = "on",
+    spatial_varying = ~ 0 + index_sc,
+    time = "year",
+    do_fit = FALSE
+  )
+
+  dev_fields <- compare_deviance(fit_env, no_tempoxy = fit_noenv, intercept = fit0) |>
+    mutate(fields = "with random fields")
+
+  # Without random fields
+  fit_env_nf <- profile_breakpt(form_env,
+    data = dd,
+    family = tweedie(),
+    spatiotemporal = "off",
+    spatial = "off",
+    priors = bundle$priors
+  )$fit
+
+  fit_noenv_nf <- sdmTMB(form_noenv,
+    data = dd,
+    family = tweedie(),
+    spatiotemporal = "off",
+    spatial = "off",
+    do_fit = FALSE
+  )
+
+  dev_nofields <- compare_deviance(fit_env_nf, no_tempoxy = fit_noenv_nf, intercept = fit0) |>
+    mutate(fields = "without random fields")
+
+  dev_list[[i]] <- bind_rows(dev_fields, dev_nofields) |>
+    mutate(group = i)
+}
+
+dev <- bind_rows(dev_list)
+
+dev
+
+write_csv(dev, paste0(home, "/output/deviance_05.csv"))
+```
+
+## Summarise
+
+```{r}
+# Deviance explained by the full model, and the gain from temperature and oxygen (full model minus the model without them), with and without random fields
+dev |>
+  mutate(model = if_else(model %in% c("no_tempoxy", "intercept"), model, "full")) |>
+  dplyr::select(group, fields, model, deviance_explained) |>
+  pivot_wider(names_from = model, values_from = deviance_explained) |>
+  mutate(gain_tempoxy = full - no_tempoxy) |>
+  arrange(fields, group)
+```
