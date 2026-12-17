@@ -42,6 +42,7 @@ library(ggstats)
 library(concaveman)
 
 source(here::here("R/functions/map-plot.R"))
+source(here::here("R/functions/group-labels.R"))
 options(ggplot2.continuous.colour = "viridis")
 
 pal_temp <- brewer.pal(n = 10, name = "Paired")[c(2, 6)]
@@ -60,18 +61,7 @@ home <- here::here()
 preds <- read_csv(paste0(home, "/output/conditional_02_sdms.csv")) |>
   filter(oxy >= 3 & oxy <= 9) |>
   filter(temp >= 2 & temp <= 14) |>
-  separate(group, c("species", "life_stage"), sep = "_", remove = FALSE) |>
-  mutate(
-    species = str_to_title(species),
-    life_stage = str_to_title(life_stage),
-    group2 = paste(species, life_stage),
-    group2 = factor(group2,
-      levels = c(
-        "Cod Adult", "Cod Juvenile", "Flounder Adult", "Flounder Juvenile",
-        "Plaice Adult", "Plaice Juvenile"
-      )
-    )
-  ) |>
+  add_group2() |>
   # Use the predictions that include uncertainty in the oxygen breakpoint (averaged over fits at fixed breakpoints, see 02); the predictions with the breakpoint fixed at its best value are kept as est_best
   rename(est_best = est, est_se_best = est_se) |>
   mutate(est = est_mix, est_se = est_se_mix) |>
@@ -81,61 +71,17 @@ preds <- read_csv(paste0(home, "/output/conditional_02_sdms.csv")) |>
   ) # for plotting all together in heatmap
 
 grid_preds <- read_csv(paste0(home, "/output/pred_grids_02_sdms.csv")) |>
-  separate(group, c("species", "life_stage"), sep = "_", remove = FALSE) |>
-  mutate(
-    species = str_to_title(species),
-    life_stage = str_to_title(life_stage),
-    group2 = paste(species, life_stage),
-    group2 = factor(group2,
-      levels = c(
-        "Cod Adult", "Cod Juvenile", "Flounder Adult", "Flounder Juvenile",
-        "Plaice Adult", "Plaice Juvenile"
-      )
-    )
-  ) |>
+  add_group2() |>
   mutate(est = exp(est))
 
 eaos <- read_csv(paste0(home, "/output/eaos_02_sdms.csv")) |>
-  separate(group, c("species", "life_stage"), sep = "_", remove = FALSE) |>
-  mutate(
-    species = str_to_title(species),
-    life_stage = str_to_title(life_stage),
-    group2 = paste(species, life_stage),
-    group2 = factor(group2,
-      levels = c(
-        "Cod Adult", "Cod Juvenile", "Flounder Adult", "Flounder Juvenile",
-        "Plaice Adult", "Plaice Juvenile"
-      )
-    )
-  )
+  add_group2()
 
 index <- read_csv(paste0(home, "/output/index_02_sdms.csv")) |>
-  separate(group, c("species", "life_stage"), sep = "_", remove = FALSE) |>
-  mutate(
-    species = str_to_title(species),
-    life_stage = str_to_title(life_stage),
-    group2 = paste(species, life_stage),
-    group2 = factor(group2,
-      levels = c(
-        "Cod Adult", "Cod Juvenile", "Flounder Adult", "Flounder Juvenile",
-        "Plaice Adult", "Plaice Juvenile"
-      )
-    )
-  )
+  add_group2()
 
-scenario_pred <- read_csv(paste0(home, "/output/scenario_preds_02_sdms.csv")) |>
-  separate(group, c("species", "life_stage"), sep = "_", remove = FALSE) |>
-  mutate(
-    species = str_to_title(species),
-    life_stage = str_to_title(life_stage),
-    group2 = paste(species, life_stage),
-    group2 = factor(group2,
-      levels = c(
-        "Cod Adult", "Cod Juvenile", "Flounder Adult", "Flounder Juvenile",
-        "Plaice Adult", "Plaice Juvenile"
-      )
-    )
-  )
+# scenario_pred <- read_csv(paste0(home, "/output/scenario_preds_02_sdms.csv")) |>
+#   add_group2()
 ```
 
 ## Calculate weighted quantiles
@@ -195,29 +141,30 @@ wq_annual <- grid_preds |>
 
 p1 <- ggplot(preds, aes(temp, oxy, fill = est_sc)) +
   facet_grid(life_stage ~ species) +
-  geom_raster(alpha = 0.95) +
+  geom_raster(alpha = 0.8) +
   geom_contour(aes(temp, oxy, z = est_sc),
-    color = "grey95",
+    color = "grey90",
     bins = 10, linewidth = 0.3, alpha = 0.5, inherit.aes = FALSE
   ) +
   geom_point(data = wq, aes(Median_temp, Median_oxy,
     color = as.factor(quarter)
-  ), inherit.aes = FALSE) +
+    ), inherit.aes = FALSE,
+    , size = 3) +
   geom_errorbar(
     data = wq, aes(Median_temp, Median_oxy,
       xmin = `25_temp`, xmax = `75_temp`,
       color = as.factor(quarter)
     ), inherit.aes = FALSE,
-    alpha = 0.7, width = 0
+    alpha = 0.7, width = 0, linewidth = 1
   ) +
   geom_errorbar(
     data = wq, aes(Median_temp, Median_oxy,
       ymin = `25_oxy`, ymax = `75_oxy`,
       color = as.factor(quarter)
     ), inherit.aes = FALSE,
-    alpha = 0.7, width = 0
+    alpha = 0.7, width = 0, linewidth = 1
   ) +
-  scale_fill_viridis() +
+  scale_fill_viridis(option = "plasma", end = 0.92, begin = 0.05) +
   scale_color_manual(values = c("grey90", "tomato3")) +
   labs(
     y = "Oxygen (ml/L)",
@@ -330,7 +277,7 @@ t <- wq_annual |>
     var = ifelse(grepl("temp", name), "Temperature", var),
     type = ifelse(grepl("Env", name), "Environment", "Biomass-weighted")
   ) |>
-  filter(name %in% c("Median_oxy", "Median_temp", "Median_sal", "Env_oxy", "Env_temp", "Env_sal"))
+  filter(name %in% c("Median_oxy", "Median_temp", "Env_oxy", "Env_temp"))
 
 t_env <- t |>
   filter(type == "Environment" & group2 == "Cod Adult") |>
@@ -371,12 +318,7 @@ slopes2 <- slopes %>%
 vlines <- slopes2 |>
   filter(group2 == "Environment")
 
-order <- c(
-  "Cod Adult", "Cod Juvenile", "Flounder Adult", "Flounder Juvenile",
-  "Plaice Adult", "Plaice Juvenile"
-)
-
-slopes2$group2 <- factor(slopes2$group2, levels = order)
+slopes2$group2 <- factor(slopes2$group2, levels = group2_order)
 
 p1 <- slopes2 |>
   filter(!group2 == "Environment") |>
@@ -403,7 +345,7 @@ p1 <- slopes2 |>
 
 tag_facet(p1, fontface = 1, col = "gray30", size = 3)
 
-ggsave(paste0(home, "/figures/decadal_slopes.pdf"), width = 18, height = 11, units = "cm")
+ggsave(paste0(home, "/figures/decadal_slopes.pdf"), width = 18, height = 9, units = "cm")
 ```
 
 ## Effective area occupied
@@ -428,6 +370,16 @@ slope_df <- eao_index_df |>
   reframe(broom::tidy(lm(est_sc ~ index_sc), conf.int = TRUE), .by = c(species, life_stage)) |>
   filter(term == "index_sc") |>
   mutate(label = sprintf("Slope: %.2f [%.2f, %.2f]", estimate, conf.low, conf.high))
+
+slope_df |> dplyr::select(species, life_stage, estimate, conf.low, conf.high)
+
+# Correlations with year, to check whether the EAO-index relationships coincide with a temporal trend
+eao_index_df |>
+  summarise(
+    cor_eao_year = cor(est_sc, year),
+    cor_index_year = cor(log(index), year),
+    .by = c(species, life_stage)
+  )
 
 p1 <- eao_index_df |>
   ggplot(aes(index_sc, est_sc, size = index_sc, color = year)) +
@@ -477,143 +429,144 @@ ggsave(paste0(home, "/figures/supp/biomass_index.pdf"), width = 18, height = 11,
 ## Plot effects of area occupied by scenario (environment vs abundance)
 
 ```{r}
-# Occupancy threshold, per group2: the density at the edge of the smallest set of cells in the median-state map that holds occ_prop of the total biomass (cells sorted from highest to lowest density). The same function is used for the simulations in 02
-occ_prop <- 0.9
+# Counterfactual predictions of the area occupied: no longer used in the paper, commented out
+# # Occupancy threshold, per group2: the density at the edge of the smallest set of cells in the median-state map that holds occ_prop of the total biomass (cells sorted from highest to lowest density). The same function is used for the simulations in 02
+# occ_prop <- 0.9
 
-cumbio_thresh <- function(est, prop) {
-  est_sorted <- sort(est, decreasing = TRUE)
-  est_sorted[which(cumsum(est_sorted) >= prop * sum(est_sorted))[1]]
-}
+# cumbio_thresh <- function(est, prop) {
+#   est_sorted <- sort(est, decreasing = TRUE)
+#   est_sorted[which(cumsum(est_sorted) >= prop * sum(est_sorted))[1]]
+# }
 
-thresh_df <- scenario_pred |>
-  dplyr::filter(scenario == "joint", level == "median") |>
-  dplyr::summarise(thresh = cumbio_thresh(est, occ_prop), .by = c(group2, species, life_stage))
+# thresh_df <- scenario_pred |>
+#   dplyr::filter(scenario == "joint", level == "median") |>
+#   dplyr::summarise(thresh = cumbio_thresh(est, occ_prop), .by = c(group2, species, life_stage))
 
-scenario_labels <- c(
-  environment = 'atop("Cool+High O"[2] * " " %->% " Warm+Low O"[2], "Abundance Held At Median")',
-  index = 'atop("Low" * " " %->% " High Abundance", "Environment Held At Median")'
-)
+# scenario_labels <- c(
+#   environment = 'atop("Cool+High O"[2] * " " %->% " Warm+Low O"[2], "Abundance Held At Median")',
+#   index = 'atop("Low" * " " %->% " High Abundance", "Environment Held At Median")'
+# )
 
-# Which level is the "from" (before) and "to" (after) endpoint, per scenario
-transition_spec <- tibble::tribble(
-  ~scenario, ~from, ~to,
-  "environment", "high", "low",
-  "index", "low", "high"
-)
+# # Which level is the "from" (before) and "to" (after) endpoint, per scenario
+# transition_spec <- tibble::tribble(
+#   ~scenario, ~from, ~to,
+#   "environment", "high", "low",
+#   "index", "low", "high"
+# )
 
-wide_df <- scenario_pred |>
-  filter(level != "median", scenario %in% names(scenario_labels)) |>
-  left_join(thresh_df, by = c("group2", "species", "life_stage")) |>
-  mutate(occ = est >= thresh) |>
-  dplyr::select(scenario, level, group2, species, life_stage, X, Y, occ) |>
-  pivot_wider(names_from = level, values_from = occ, names_prefix = "occ_") |>
-  left_join(transition_spec, by = "scenario") |>
-  mutate(
-    occ_from = if_else(from == "low", occ_low, occ_high),
-    occ_to = if_else(to == "low", occ_low, occ_high),
-    delta = case_when(
-      occ_from & occ_to ~ "Core",
-      occ_from & !occ_to ~ "Loss",
-      !occ_from & occ_to ~ "Gain",
-      TRUE ~ NA_character_
-    )
-  )
+# wide_df <- scenario_pred |>
+#   filter(level != "median", scenario %in% names(scenario_labels)) |>
+#   left_join(thresh_df, by = c("group2", "species", "life_stage")) |>
+#   mutate(occ = est >= thresh) |>
+#   dplyr::select(scenario, level, group2, species, life_stage, X, Y, occ) |>
+#   pivot_wider(names_from = level, values_from = occ, names_prefix = "occ_") |>
+#   left_join(transition_spec, by = "scenario") |>
+#   mutate(
+#     occ_from = if_else(from == "low", occ_low, occ_high),
+#     occ_to = if_else(to == "low", occ_low, occ_high),
+#     delta = case_when(
+#       occ_from & occ_to ~ "Core",
+#       occ_from & !occ_to ~ "Loss",
+#       !occ_from & occ_to ~ "Gain",
+#       TRUE ~ NA_character_
+#     )
+#   )
 
-# Net change in occupied area from the transition described in the facet
-# title -- the single number that answers "does occupied area go up or down"
-delta_counts <- wide_df |>
-  dplyr::summarise(
-    n_core = sum(delta == "Core", na.rm = TRUE),
-    n_appeared = sum(delta == "Gain", na.rm = TRUE),
-    n_disappeared = sum(delta == "Loss", na.rm = TRUE),
-    .by = c(group2, species, life_stage, scenario)
-  ) |>
-  dplyr::mutate(
-    # Loss/gain expressed as % of the "from" area (n_core + n_disappeared),
-    from_area = n_core + n_disappeared,
-    loss_pct = 100 * n_disappeared / from_area,
-    gain_pct = 100 * n_appeared / from_area,
-    pct_change = gain_pct - loss_pct,
-    # Turnover: total cells that changed (gained + lost) relative to the
-    # stable core.Unlike pct_change, this doesn't let gains and losses
-    # cancel out, so a driver that reshuffles a lot of area with
-    # roughly-balanced gains/losses (small pct_change) still shows up here as
-    # high turnover
-    turnover_pct = 100 * (n_appeared + n_disappeared) / n_core
-  )
+# # Net change in occupied area from the transition described in the facet
+# # title -- the single number that answers "does occupied area go up or down"
+# delta_counts <- wide_df |>
+#   dplyr::summarise(
+#     n_core = sum(delta == "Core", na.rm = TRUE),
+#     n_appeared = sum(delta == "Gain", na.rm = TRUE),
+#     n_disappeared = sum(delta == "Loss", na.rm = TRUE),
+#     .by = c(group2, species, life_stage, scenario)
+#   ) |>
+#   dplyr::mutate(
+#     # Loss/gain expressed as % of the "from" area (n_core + n_disappeared),
+#     from_area = n_core + n_disappeared,
+#     loss_pct = 100 * n_disappeared / from_area,
+#     gain_pct = 100 * n_appeared / from_area,
+#     pct_change = gain_pct - loss_pct,
+#     # Turnover: total cells that changed (gained + lost) relative to the
+#     # stable core.Unlike pct_change, this doesn't let gains and losses
+#     # cancel out, so a driver that reshuffles a lot of area with
+#     # roughly-balanced gains/losses (small pct_change) still shows up here as
+#     # high turnover
+#     turnover_pct = 100 * (n_appeared + n_disappeared) / n_core
+#   )
 
-ann_df <- dplyr::bind_rows(
-  delta_counts |> dplyr::transmute(group2, species, life_stage, scenario,
-    type = "Loss",
-    label = paste0("Loss: -", round(loss_pct, 1), "%"), line = 1
-  ),
-  delta_counts |> dplyr::transmute(group2, species, life_stage, scenario,
-    type = "Gain",
-    label = paste0("Gain: +", round(gain_pct, 1), "%"), line = 2
-  ),
-  delta_counts |> dplyr::transmute(group2, species, life_stage, scenario,
-    type = "net",
-    label = paste0("Net ", ifelse(pct_change >= 0, "+", ""), round(pct_change), "%"),
-    line = 3
-  ),
-  delta_counts |> dplyr::transmute(group2, species, life_stage, scenario,
-    type = "turnover",
-    label = paste0("Turnover: ", round(turnover_pct), "%"), line = 4
-  )
-) |>
-  # Positive vjust: with y = Inf (top-left placement below), increasing vjust
-  # pushes each line further down from the top edge. Spacing between lines is
-  # the gap between these four values.
-  dplyr::mutate(vjust = c(1.2, 2.3, 3.4, 4.5)[line])
+# ann_df <- dplyr::bind_rows(
+#   delta_counts |> dplyr::transmute(group2, species, life_stage, scenario,
+#     type = "Loss",
+#     label = paste0("Loss: -", round(loss_pct, 1), "%"), line = 1
+#   ),
+#   delta_counts |> dplyr::transmute(group2, species, life_stage, scenario,
+#     type = "Gain",
+#     label = paste0("Gain: +", round(gain_pct, 1), "%"), line = 2
+#   ),
+#   delta_counts |> dplyr::transmute(group2, species, life_stage, scenario,
+#     type = "net",
+#     label = paste0("Net ", ifelse(pct_change >= 0, "+", ""), round(pct_change), "%"),
+#     line = 3
+#   ),
+#   delta_counts |> dplyr::transmute(group2, species, life_stage, scenario,
+#     type = "turnover",
+#     label = paste0("Turnover: ", round(turnover_pct), "%"), line = 4
+#   )
+# ) |>
+#   # Positive vjust: with y = Inf (top-left placement below), increasing vjust
+#   # pushes each line further down from the top edge. Spacing between lines is
+#   # the gap between these four values.
+#   dplyr::mutate(vjust = c(1.2, 2.3, 3.4, 4.5)[line])
 
-pal <- RColorBrewer::brewer.pal(n = 9, name = "Spectral")
+# pal <- RColorBrewer::brewer.pal(n = 9, name = "Spectral")
 
-# delta_cols <- c(Core = "grey90", Loss = "tomato2", Gain = "steelblue")
-delta_cols <- c(Core = alpha(pal[5], 0.5), Loss = pal[1], Gain = pal[9])
-delta_legend_labels <- c(Core = "Occupied At Both", Loss = "Loss", Gain = "Gain")
-text_cols <- c(Loss = "tomato2", Gain = "steelblue", net = "black", turnover = "black")
+# # delta_cols <- c(Core = "grey90", Loss = "tomato2", Gain = "steelblue")
+# delta_cols <- c(Core = alpha(pal[5], 0.5), Loss = pal[1], Gain = pal[9])
+# delta_legend_labels <- c(Core = "Occupied At Both", Loss = "Loss", Gain = "Gain")
+# text_cols <- c(Loss = "tomato2", Gain = "steelblue", net = "black", turnover = "black")
 
-# One plot per life stage
-plot_scenario_stage <- function(stage) {
-  plot_map_fc +
-    geom_tile(
-      data = wide_df |>
-        dplyr::filter(!is.na(delta), life_stage == stage) |>
-        dplyr::mutate(X = X * 1000, Y = Y * 1000),
-      aes(x = X, y = Y, fill = delta), width = 3000, height = 3000, inherit.aes = FALSE
-    ) +
-    facet_grid(species ~ scenario,
-      labeller = labeller(scenario = as_labeller(scenario_labels, default = label_parsed))
-    ) +
-    scale_fill_manual(values = delta_cols, labels = delta_legend_labels, na.translate = FALSE) +
-    scale_color_manual(values = text_cols) +
-    guides(
-      fill = guide_legend(override.aes = list(alpha = 1, colour = c("grey60", NA, NA), linewidth = 0.4)),
-      color = "none"
-    ) +
-    geom_sf(fill = "#E2E5E6", color = "#787E7F", linewidth = 0.2) +
-    geom_label(
-      data = ann_df |> dplyr::filter(life_stage == stage), aes(label = label, vjust = vjust),
-      x = -Inf, y = Inf, hjust = -0.02, size = 3,
-      linewidth = 0.2, label.padding = unit(0.1, "lines"),
-      show.legend = FALSE, border.colour = "white",
-    ) +
-    labs(fill = NULL)
-}
+# # One plot per life stage
+# plot_scenario_stage <- function(stage) {
+#   plot_map_fc +
+#     geom_tile(
+#       data = wide_df |>
+#         dplyr::filter(!is.na(delta), life_stage == stage) |>
+#         dplyr::mutate(X = X * 1000, Y = Y * 1000),
+#       aes(x = X, y = Y, fill = delta), width = 3000, height = 3000, inherit.aes = FALSE
+#     ) +
+#     facet_grid(species ~ scenario,
+#       labeller = labeller(scenario = as_labeller(scenario_labels, default = label_parsed))
+#     ) +
+#     scale_fill_manual(values = delta_cols, labels = delta_legend_labels, na.translate = FALSE) +
+#     scale_color_manual(values = text_cols) +
+#     guides(
+#       fill = guide_legend(override.aes = list(alpha = 1, colour = c("grey60", NA, NA), linewidth = 0.4)),
+#       color = "none"
+#     ) +
+#     geom_sf(fill = "#E2E5E6", color = "#787E7F", linewidth = 0.2) +
+#     geom_label(
+#       data = ann_df |> dplyr::filter(life_stage == stage), aes(label = label, vjust = vjust),
+#       x = -Inf, y = Inf, hjust = -0.02, size = 3,
+#       linewidth = 0.2, label.padding = unit(0.1, "lines"),
+#       show.legend = FALSE, border.colour = "white",
+#     ) +
+#     labs(fill = NULL)
+# }
 
-p1 <- plot_scenario_stage("Juvenile")
-tag_facet(p1, fontface = 1, col = "gray20", size = 3, x = Inf, hjust = 1.2)
-ggsave(paste0(home, "/figures/counterfact_juvenile.pdf"), width = 17, height = 21, units = "cm")
+# p1 <- plot_scenario_stage("Juvenile")
+# tag_facet(p1, fontface = 1, col = "gray20", size = 3, x = Inf, hjust = 1.2)
+# ggsave(paste0(home, "/figures/supp/counterfact_juvenile.pdf"), width = 17, height = 21, units = "cm")
 
-p1 <- plot_scenario_stage("Adult")
-tag_facet(p1, fontface = 1, col = "gray20", size = 3, x = Inf, hjust = 1.2)
-ggsave(paste0(home, "/figures/counterfact_adult.pdf"), width = 17, height = 21, units = "cm")
+# p1 <- plot_scenario_stage("Adult")
+# tag_facet(p1, fontface = 1, col = "gray20", size = 3, x = Inf, hjust = 1.2)
+# ggsave(paste0(home, "/figures/supp/counterfact_adult.pdf"), width = 17, height = 21, units = "cm")
 
-# (p1 + p2) +
-#   plot_annotation(tag_levels = "A") +
-#   plot_layout(axes = "collect", guides = "collect") &
-#   theme(legend.position = "bottom")
-# ggsave(paste0(home, "/figures/test_adult.pdf"), width = 25, height = 18, units = "cm")
+# # (p1 + p2) +
+# #   plot_annotation(tag_levels = "A") +
+# #   plot_layout(axes = "collect", guides = "collect") &
+# #   theme(legend.position = "bottom")
+# # ggsave(paste0(home, "/figures/test_adult.pdf"), width = 25, height = 18, units = "cm")
 ```
 
 ## Sensitivity of occupancy change to the cumulative-biomass cutoff
@@ -621,105 +574,97 @@ ggsave(paste0(home, "/figures/counterfact_adult.pdf"), width = 17, height = 21, 
 Net change in occupied area (%, point estimates) when the occupancy threshold is the density holding 80, 90 (used in the main figures) or 95% of the total biomass in the median-state map.
 
 ```{r}
-cutoff_sens <- map(c(0.8, 0.9, 0.95), \(prop) {
-  thresh_prop <- scenario_pred |>
-    filter(scenario == "joint", level == "median") |>
-    summarise(thresh = cumbio_thresh(est, prop), .by = group2)
+# Counterfactual predictions of the area occupied: no longer used in the paper, commented out
+# cutoff_sens <- map(c(0.8, 0.9, 0.95), \(prop) {
+#   thresh_prop <- scenario_pred |>
+#     filter(scenario == "joint", level == "median") |>
+#     summarise(thresh = cumbio_thresh(est, prop), .by = group2)
 
-  scenario_pred |>
-    filter(level != "median", scenario %in% names(scenario_labels)) |>
-    left_join(thresh_prop, by = "group2") |>
-    summarise(n_occ = sum(est >= thresh), .by = c(group2, scenario, level)) |>
-    left_join(transition_spec, by = "scenario") |>
-    summarise(
-      n_from = n_occ[level == from],
-      n_to = n_occ[level == to],
-      .by = c(group2, scenario)
-    ) |>
-    mutate(net = round(100 * (n_to - n_from) / n_from), cutoff = paste0(prop * 100, "%"))
-}) |>
-  list_rbind() |>
-  select(group2, scenario, cutoff, net) |>
-  pivot_wider(names_from = cutoff, values_from = net) |>
-  arrange(group2, scenario)
+#   scenario_pred |>
+#     filter(level != "median", scenario %in% names(scenario_labels)) |>
+#     left_join(thresh_prop, by = "group2") |>
+#     summarise(n_occ = sum(est >= thresh), .by = c(group2, scenario, level)) |>
+#     left_join(transition_spec, by = "scenario") |>
+#     summarise(
+#       n_from = n_occ[level == from],
+#       n_to = n_occ[level == to],
+#       .by = c(group2, scenario)
+#     ) |>
+#     mutate(net = round(100 * (n_to - n_from) / n_from), cutoff = paste0(prop * 100, "%"))
+# }) |>
+#   list_rbind() |>
+#   select(group2, scenario, cutoff, net) |>
+#   pivot_wider(names_from = cutoff, values_from = net) |>
+#   arrange(group2, scenario)
 
-knitr::kable(cutoff_sens)
+# knitr::kable(cutoff_sens)
 ```
 
 ## Plot simulated occupancy transitions
 
 ```{r}
-#| warning: false
-#| message: false
+# Counterfactual predictions of the area occupied: no longer used in the paper, commented out
+# #| warning: false
+# #| message: false
 
-order <- c(
-  "Cod Adult", "Cod Juvenile", "Flounder Adult", "Flounder Juvenile",
-  "Plaice Adult", "Plaice Juvenile"
-)
+# occupancy_sims <- read_csv(paste0(home, "/output/occupancy_sims_02_sdms.csv")) |>
+#   add_group2() |>
+#   pivot_longer(c(gain, loss, net, turnover), names_to = "metric", values_to = "value") |>
+#   mutate(metric = str_to_title(metric)) |>
+#   filter(metric %in% c("Net", "Turnover")) |>
+#   filter(value < 375)
 
-occupancy_sims <- read_csv(paste0(home, "/output/occupancy_sims_02_sdms.csv")) |>
-  separate(group, c("species", "life_stage"), sep = "_", remove = FALSE) |>
-  mutate(
-    species = str_to_title(species),
-    life_stage = str_to_title(life_stage),
-    group2 = factor(paste(species, life_stage), levels = order)
-  ) |>
-  pivot_longer(c(gain, loss, net, turnover), names_to = "metric", values_to = "value") |>
-  mutate(metric = str_to_title(metric)) |>
-  filter(metric %in% c("Net", "Turnover")) |>
-  filter(value < 375)
+# # Boxplot uses the full 500-draw sample; the overlaid jitter is a 50-point subsample per group/scenario/metric. Seeds keep the subsample and the jitter the same between renders
+# set.seed(99)
+# occupancy_sims_sub <- occupancy_sims |>
+#   filter(metric %in% c("Net", "Turnover")) |>
+#   slice_sample(n = 50, by = c(group2, scenario, metric)) |>
+#   filter(value < 375)
 
-# Boxplot uses the full 500-draw sample; the overlaid jitter is a 50-point subsample per group/scenario/metric. Seeds keep the subsample and the jitter the same between renders
-set.seed(99)
-occupancy_sims_sub <- occupancy_sims |>
-  filter(metric %in% c("Net", "Turnover")) |>
-  slice_sample(n = 50, by = c(group2, scenario, metric)) |>
-  filter(value < 375)
+# net_pos_prop <- occupancy_sims |>
+#   filter(metric == "Net") |>
+#   summarise(prop_pos = mean(value > 0), x_max = max(value), .by = c(group2, scenario)) |>
+#   mutate(
+#     prop_neg = 1 - prop_pos,
+#     label = paste0(round(100 * prop_neg), "/", round(100 * prop_pos)),
+#     metric = "Net"
+#   )
 
-net_pos_prop <- occupancy_sims |>
-  filter(metric == "Net") |>
-  summarise(prop_pos = mean(value > 0), x_max = max(value), .by = c(group2, scenario)) |>
-  mutate(
-    prop_neg = 1 - prop_pos,
-    label = paste0(round(100 * prop_neg), "/", round(100 * prop_pos)),
-    metric = "Net"
-  )
+# p1 <- occupancy_sims |>
+#   ggplot(aes(value, group2, color = scenario)) +
+#   geom_boxplot(
+#     outlier.color = NA, size = 0.5, alpha = 0.65, width = 0.4,
+#     position = position_dodge(width = 0.5)
+#   ) +
+#   geom_jitter(
+#     data = occupancy_sims_sub,
+#     position = position_jitterdodge(dodge.width = 0.5, jitter.width = 0.4, jitter.height = 0, seed = 99),
+#     stroke = 1, alpha = 0.2, size = 0.1
+#   ) +
+#   geom_vline(
+#     data = tibble(metric = "Net"), aes(xintercept = 0),
+#     linetype = 2, alpha = 0.5, linewidth = 0.4
+#   ) +
+#   geom_text(
+#     data = net_pos_prop,
+#     aes(x = 230, y = group2, label = label, color = scenario),
+#     position = position_dodge(width = 0.75), hjust = -0.1, size = 2.8, show.legend = FALSE
+#   ) +
+#   ggh4x::facet_grid2(scenario ~ metric,
+#     scales = "free_x",
+#     labeller = labeller(scenario = as_labeller(scenario_labels, default = label_parsed))
+#   ) +
+#   scale_color_brewer(palette = "Dark2") +
+#   guides(color = "none") +
+#   theme(
+#     strip.text.y.right = element_text(size = 9.4),
+#     strip.text.x.top = element_text(size = 9.4)
+#   ) +
+#   labs(x = "Change in occupied area (%)", y = "")
 
-p1 <- occupancy_sims |>
-  ggplot(aes(value, group2, color = scenario)) +
-  geom_boxplot(
-    outlier.color = NA, size = 0.5, alpha = 0.65, width = 0.4,
-    position = position_dodge(width = 0.5)
-  ) +
-  geom_jitter(
-    data = occupancy_sims_sub,
-    position = position_jitterdodge(dodge.width = 0.5, jitter.width = 0.4, jitter.height = 0, seed = 99),
-    stroke = 1, alpha = 0.2, size = 0.1
-  ) +
-  geom_vline(
-    data = tibble(metric = "Net"), aes(xintercept = 0),
-    linetype = 2, alpha = 0.5, linewidth = 0.4
-  ) +
-  geom_text(
-    data = net_pos_prop,
-    aes(x = 230, y = group2, label = label, color = scenario),
-    position = position_dodge(width = 0.75), hjust = -0.1, size = 2.8, show.legend = FALSE
-  ) +
-  ggh4x::facet_grid2(scenario ~ metric,
-    scales = "free_x",
-    labeller = labeller(scenario = as_labeller(scenario_labels, default = label_parsed))
-  ) +
-  scale_color_brewer(palette = "Dark2") +
-  guides(color = "none") +
-  theme(
-    strip.text.y.right = element_text(size = 9.4),
-    strip.text.x.top = element_text(size = 9.4)
-  ) +
-  labs(x = "Change in occupied area (%)", y = "")
+# tag_facet(p1, fontface = 1, col = "gray30", size = 3, x = Inf, hjust = 1.5)
 
-tag_facet(p1, fontface = 1, col = "gray30", size = 3, x = Inf, hjust = 1.5)
-
-ggsave(paste0(home, "/figures/occupancy_sims.pdf"), width = 18, height = 12, units = "cm")
+# ggsave(paste0(home, "/figures/supp/occupancy_sims.pdf"), width = 18, height = 12, units = "cm")
 ```
 
 ## Plot model coefficients
@@ -743,11 +688,6 @@ term_labels <- c(
   sigma_Z = "SVC SD (σZ)"
 )
 
-order <- c(
-  "Cod Adult", "Cod Juvenile", "Flounder Adult", "Flounder Juvenile",
-  "Plaice Adult", "Plaice Juvenile"
-)
-
 term_exprs <- c(
   Salinity = "Salinity",
   Depth = "Depth",
@@ -765,11 +705,8 @@ term_exprs <- c(
 
 coefs <- read_csv(paste0(home, "/output/coefs_02_sdms.csv")) |>
   filter(term %in% names(term_labels)) |>
-  separate(group, c("species", "life_stage"), sep = "_", remove = FALSE) |>
+  add_group2() |>
   mutate(
-    species = str_to_title(species),
-    life_stage = str_to_title(life_stage),
-    group2 = factor(paste(species, life_stage), levels = order),
     term_label = factor(term_labels[term], levels = term_labels)
   )
 
@@ -784,7 +721,7 @@ coefs |>
   labs(color = "", y = "", x = "Estimate") +
   theme(legend.position = "bottom")
 
-ggsave(paste0(home, "/figures/coef_caterpillar.pdf"), width = 18, height = 11, units = "cm")
+ggsave(paste0(home, "/figures/supp/coef_caterpillar.pdf"), width = 18, height = 11, units = "cm")
 ```
 
 ## Table of parameter estimates
@@ -841,8 +778,7 @@ coef_table <- bind_rows(all_coefs, breakpt_ml) |>
     digits = if_else(term == "range", 1, 2),
     value = paste0(fmt_num(estimate, digits), " [", fmt_num(conf.low, digits), ", ", fmt_num(conf.high, digits), "]")
   ) |>
-  separate(group, c("species", "life_stage"), sep = "_", remove = FALSE) |>
-  mutate(group2 = factor(paste(str_to_title(species), str_to_title(life_stage)), levels = order)) |>
+  add_group2() |>
   select(term, group2, value) |>
   arrange(group2) |>
   # Terms that are not in a group's model (e.g. the breakpoint in models without one) are left empty
