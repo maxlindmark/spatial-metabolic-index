@@ -59,7 +59,6 @@ spc_list <- unique(o2$spc)
 
 c_to_K <- function(x) x + 273.15
 
-# TODO: check salinity units in Essington data, not sure it's correct + my values are in pp.thou
 # Get the experimental data in po2
 o2$po2 <- NA
 for (i in 1:length(spc_list)) {
@@ -76,7 +75,7 @@ for (i in 1:length(spc_list)) {
                                  temp.C = tmp_dat$temp,
                                  bar.units.out = "kpa",
                                  salinity = tmp_dat$salinity[1],
-                                 salinity.units = "uS")
+                                 salinity.units = "pp.thou")
   
   o2$po2[spc_index] <- tmp_dat$po2
   
@@ -99,7 +98,7 @@ for (i in 1:length(spc_list)) {
                                 temp.C = tmp_dat$temp,
                                 bar.units.out = "kpa",
                                 salinity = tmp_dat$salinity[1],
-                                salinity.units = "uS")
+                                salinity.units = "pp.thou")
   
   o2$o2[spc_index] <- tmp_dat$o2
   

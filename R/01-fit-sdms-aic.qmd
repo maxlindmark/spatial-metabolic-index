@@ -40,6 +40,7 @@ library(sdmTMB)
 
 # Source code for map plots
 source(here::here("R/functions/map-plot.R"))
+source(here::here("R/functions/group-labels.R"))
 options(ggplot2.continuous.colour = "viridis")
 
 # Set path
@@ -148,17 +149,8 @@ d <- d |> filter(!group %in% c("whiting_all", "turbot_all", "dab_all"))
 #| message: false
 #| warning: false
 
-order <- c(
-  "Cod Adult", "Cod Juvenile", "Flounder Adult", "Flounder Juvenile",
-  "Plaice Adult", "Plaice Juvenile"
-)
-
 d |>
-  mutate(
-    life_stage = str_to_sentence(life_stage),
-    group2 = paste(str_to_sentence(common_name), str_to_sentence(life_stage)),
-    group2 = factor(group2, levels = order)
-  ) |>
+  add_group2() |>
   ggplot(aes(phi, fill = group2, color = group2)) +
   geom_density(alpha = 0.2) +
   geom_vline(xintercept = 1, linetype = 2) +
